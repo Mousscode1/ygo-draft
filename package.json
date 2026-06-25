@@ -1,0 +1,14 @@
+{
+  "name": "ygo-draft",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Yu-Gi-Oh! Draft — lobby temps réel, mode Matrix, deckbuilder, export .ydk",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "gen": "node scripts/gen-cubes.mjs && node scripts/gen-boosters.mjs"
+  }
+}

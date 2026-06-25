@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd /u/perso/Yugioh)",
+      "Bash(node -v)",
+      "Bash(npm -v)",
+      "Bash(npm install *)",
+      "Bash(kill -0)",
+      "Bash(break)",
+      "Bash(npx tsc *)",
+      "Bash(./node_modules/.bin/tsc -p server/tsconfig.json --noEmit)",
+      "Bash(./node_modules/.bin/tsc -p client/tsconfig.json --noEmit)",
+      "Bash(ls node_modules 2>/dev/null | head; echo \"---\"; ls -d node_modules/typescript 2>/dev/null; cat /c/Users/MELMOK~1/AppData/Local/Temp/claude/U--perso-Yugioh/51b902bc-1ff9-4f77-b64c-d44bb43be4fa/tasks/bwqfbdbtq.output | tail -15)",
+      "Bash(rm -rf node_modules */node_modules package-lock.json 2>/dev/null; npm install --install-links 2>&1 | tail -n 15)",
+      "Bash(node scripts/gen-cubes.mjs)",
+      "Bash(node --check public/js/app.js)",
+      "Bash(node --check server.mjs)",
+      "mcp__Claude_Preview__preview_start",
+      "PowerShell(Get-Process node -ErrorAction SilentlyContinue)",
+      "PowerShell(Stop-Process -Force)",
+      "PowerShell(\"killed\")",
+      "Bash(curl -s \"https://db.ygoprodeck.com/api/v7/cardsets.php\")",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const a=JSON.parse\\(d\\);const lob=a.find\\(s=>s.set_code==='LOB'\\);console.log\\(JSON.stringify\\(lob,null,2\\)\\);console.log\\('total sets:',a.length\\);}\\)\")"
+    ]
+  }
+}

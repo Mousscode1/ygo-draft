@@ -1,0 +1,20 @@
+[
+  {
+    "id": "classic-2002",
+    "name": "Classic 2002 (LOB + MRD + SRL)",
+    "desc": "Première ère : Legend of Blue Eyes, Metal Raiders, Spell Ruler.",
+    "count": 374
+  },
+  {
+    "id": "pharaoh-era",
+    "name": "Ère du Pharaon (PGD + LON + LOD)",
+    "desc": "Pharaonic Guardian, Labyrinth of Nightmare, Legacy of Darkness.",
+    "count": 314
+  },
+  {
+    "id": "chaos-era",
+    "name": "Ère du Chaos (IOC + AST + SOD)",
+    "desc": "Invasion of Chaos, Ancient Sanctuary, Soul of the Duelist.",
+    "count": 284
+  }
+]

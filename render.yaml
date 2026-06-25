@@ -1,0 +1,12 @@
+# Blueprint Render : déploie l'appli complète (front + rooms) en un service web.
+# Sur https://render.com → New → Blueprint → connecte ce dépôt.
+services:
+  - type: web
+    name: ygo-draft
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

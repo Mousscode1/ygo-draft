@@ -1,0 +1,247 @@
+[
+  {
+    "code": "LOB",
+    "name": "Legend of Blue Eyes White Dragon",
+    "image": "https://images.ygoprodeck.com/images/sets/LOB.jpg",
+    "num": 355,
+    "date": "2002-03-08"
+  },
+  {
+    "code": "MRD",
+    "name": "Metal Raiders",
+    "image": "https://images.ygoprodeck.com/images/sets/MRD.jpg",
+    "num": 432,
+    "date": "2002-06-26"
+  },
+  {
+    "code": "SRL",
+    "name": "Spell Ruler",
+    "image": "https://images.ygoprodeck.com/images/sets/SRL.jpg",
+    "num": 208,
+    "date": "2002-09-16"
+  },
+  {
+    "code": "PSV",
+    "name": "Pharaoh's Servant",
+    "image": "https://images.ygoprodeck.com/images/sets/PSV.jpg",
+    "num": 315,
+    "date": "2002-10-20"
+  },
+  {
+    "code": "LON",
+    "name": "Labyrinth of Nightmare",
+    "image": "https://images.ygoprodeck.com/images/sets/LON.jpg",
+    "num": 315,
+    "date": "2003-03-01"
+  },
+  {
+    "code": "LOD",
+    "name": "Legacy of Darkness",
+    "image": "https://images.ygoprodeck.com/images/sets/LOD.jpg",
+    "num": 202,
+    "date": "2003-06-06"
+  },
+  {
+    "code": "PGD",
+    "name": "Pharaonic Guardian",
+    "image": "https://images.ygoprodeck.com/images/sets/PGD.jpg",
+    "num": 108,
+    "date": "2003-07-18"
+  },
+  {
+    "code": "MFC",
+    "name": "Magician's Force",
+    "image": "https://images.ygoprodeck.com/images/sets/MFC.jpg",
+    "num": 108,
+    "date": "2003-10-10"
+  },
+  {
+    "code": "DCR",
+    "name": "Dark Crisis",
+    "image": "https://images.ygoprodeck.com/images/sets/DCR.jpg",
+    "num": 212,
+    "date": "2003-12-01"
+  },
+  {
+    "code": "IOC",
+    "name": "Invasion of Chaos: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/IOC.jpg",
+    "num": 4,
+    "date": "2004-04-01"
+  },
+  {
+    "code": "AST",
+    "name": "Ancient Sanctuary",
+    "image": "https://images.ygoprodeck.com/images/sets/AST.jpg",
+    "num": 112,
+    "date": "2004-06-01"
+  },
+  {
+    "code": "SOD",
+    "name": "Soul of the Duelist",
+    "image": "https://images.ygoprodeck.com/images/sets/SOD.jpg",
+    "num": 60,
+    "date": "2004-10-01"
+  },
+  {
+    "code": "RDS",
+    "name": "Rise of Destiny: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/RDS.jpg",
+    "num": 4,
+    "date": "2005-02-01"
+  },
+  {
+    "code": "FET",
+    "name": "Flaming Eternity",
+    "image": "https://images.ygoprodeck.com/images/sets/FET.jpg",
+    "num": 60,
+    "date": "2005-03-01"
+  },
+  {
+    "code": "TLM",
+    "name": "The Lost Millennium: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/TLM.jpg",
+    "num": 4,
+    "date": "2005-06-10"
+  },
+  {
+    "code": "CRV",
+    "name": "Cybernetic Revolution",
+    "image": "https://images.ygoprodeck.com/images/sets/CRV.jpg",
+    "num": 60,
+    "date": "2005-08-17"
+  },
+  {
+    "code": "EEN",
+    "name": "Elemental Energy: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/EEN.jpg",
+    "num": 4,
+    "date": "2005-11-30"
+  },
+  {
+    "code": "SOI",
+    "name": "Shadow of Infinity: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/SOI.jpg",
+    "num": 4,
+    "date": "2006-04-01"
+  },
+  {
+    "code": "EOJ",
+    "name": "Enemy of Justice",
+    "image": "https://images.ygoprodeck.com/images/sets/EOJ.jpg",
+    "num": 60,
+    "date": "2006-05-17"
+  },
+  {
+    "code": "POTD",
+    "name": "Power of the Duelist",
+    "image": "https://images.ygoprodeck.com/images/sets/POTD.jpg",
+    "num": 60,
+    "date": "2006-08-16"
+  },
+  {
+    "code": "CDIP",
+    "name": "Cyberdark Impact",
+    "image": "https://images.ygoprodeck.com/images/sets/CDIP.jpg",
+    "num": 60,
+    "date": "2006-11-15"
+  },
+  {
+    "code": "STON",
+    "name": "Strike of Neos: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/STON.jpg",
+    "num": 2,
+    "date": "2007-03-14"
+  },
+  {
+    "code": "FOTB",
+    "name": "Force of the Breaker: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/FOTB.jpg",
+    "num": 2,
+    "date": "2007-06-25"
+  },
+  {
+    "code": "TAEV",
+    "name": "Tactical Evolution: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/TAEV.jpg",
+    "num": 2,
+    "date": "2007-09-12"
+  },
+  {
+    "code": "GLAS",
+    "name": "Gladiator's Assault: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/GLAS.jpg",
+    "num": 2,
+    "date": "2007-12-12"
+  },
+  {
+    "code": "PTDN",
+    "name": "Phantom Darkness: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/PTDN.jpg",
+    "num": 2,
+    "date": "2008-03-12"
+  },
+  {
+    "code": "LODT",
+    "name": "Light of Destruction: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/LODT.jpg",
+    "num": 2,
+    "date": "2008-06-18"
+  },
+  {
+    "code": "TDGS",
+    "name": "The Duelist Genesis: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/TDGS.jpg",
+    "num": 2,
+    "date": "2008-10-07"
+  },
+  {
+    "code": "CSOC",
+    "name": "Crossroads of Chaos: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/CSOC.jpg",
+    "num": 2,
+    "date": "2008-12-09"
+  },
+  {
+    "code": "CRMS",
+    "name": "Crimson Crisis: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/CRMS.jpg",
+    "num": 2,
+    "date": "2009-04-07"
+  },
+  {
+    "code": "RGBT",
+    "name": "Raging Battle: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/RGBT.jpg",
+    "num": 2,
+    "date": "2009-06-23"
+  },
+  {
+    "code": "ANPR",
+    "name": "Ancient Prophecy: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/ANPR.jpg",
+    "num": 2,
+    "date": "2009-10-09"
+  },
+  {
+    "code": "SOVR",
+    "name": "Stardust Overdrive: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/SOVR.jpg",
+    "num": 2,
+    "date": "2009-12-11"
+  },
+  {
+    "code": "ABPF",
+    "name": "Absolute Powerforce: Special Edition",
+    "image": "https://images.ygoprodeck.com/images/sets/ABPF.jpg",
+    "num": 2,
+    "date": "2010-03-26"
+  },
+  {
+    "code": "TSHD",
+    "name": "The Shining Darkness Sneak Peek Participation Card",
+    "image": "https://images.ygoprodeck.com/images/sets/TSHD.jpg",
+    "num": 1,
+    "date": "2010-05-01"
+  }
+]
