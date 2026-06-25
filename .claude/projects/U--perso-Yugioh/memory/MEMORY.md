@@ -1,2 +1,0 @@
-- [no-symlinks-drive](no-symlinks-drive.md) — U: drive ne supporte pas les symlinks (npm workspaces cassent)
-- [vanilla-stack-pref](vanilla-stack-pref.md) — préférence: HTML/CSS/JS vanilla, peu/pas de dépendances
