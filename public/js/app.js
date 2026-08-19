@@ -11,6 +11,8 @@ const overlay = $("#preview-overlay");
 const preview = $("#preview");
 const previewActions = $("#preview-actions");
 const previewClose = $("#preview-close");
+const previewPrev = $("#preview-prev");
+const previewNext = $("#preview-next");
 
 // Appareil tactile (pas de vrai survol) → on bascule sur une modale verrouillée.
 const coarse = matchMedia("(hover: none), (pointer: coarse)").matches;
@@ -50,29 +52,65 @@ function showFloating(src) {
 // Ne masque que l'aperçu flottant (survol souris), jamais la modale tactile verrouillée.
 function hideHoverPreview() { if (overlay.classList.contains("floating")) hidePreview(); }
 
-// Modale qui reste à l'écran ; se ferme via ✕, tap sur le fond, ou Échap.
-let zoomOpenedAt = 0;
-function openZoom(src, name, onPick) {
-  overlay.className = "preview-overlay locked";
-  preview.src = src;
-  preview.alt = name || "";
+// --- Modale verrouillée avec navigation ◀ ▶ entre cartes ---
+// items : [{ src, name, pick }] ; se ferme via ✕, tap sur le fond, ou Échap.
+let zoomItems = [], zoomIndex = 0, zoomOpenedAt = 0;
+function renderZoom() {
+  const it = zoomItems[zoomIndex];
+  if (!it) return;
+  preview.src = it.src;
+  preview.alt = it.name || "";
   previewActions.replaceChildren(
-    onPick
+    it.pick
       ? el("button", { class: "primary big",
-          onclick: (e) => { e.stopPropagation(); hidePreview(); onPick(); } }, "✅ Choisir cette carte")
+          onclick: (e) => { e.stopPropagation(); const p = it.pick; hidePreview(); p(); } }, "✅ Choisir cette carte")
       : null);
+  const multi = zoomItems.length > 1;
+  previewPrev.hidden = previewNext.hidden = !multi;
+  previewPrev.disabled = zoomIndex <= 0;
+  previewNext.disabled = zoomIndex >= zoomItems.length - 1;
+}
+function openZoomSession(items, index) {
+  overlay.className = "preview-overlay locked";
+  zoomItems = items;
+  zoomIndex = Math.max(0, Math.min(index, items.length - 1));
+  renderZoom();
   overlay.hidden = false;
   zoomOpenedAt = Date.now();
 }
+// Compat : ouverture d'une seule carte (sans navigation).
+function openZoom(src, name, onPick) { openZoomSession([{ src, name, pick: onPick }], 0); }
+function zoomStep(d) {
+  const n = zoomIndex + d;
+  if (n >= 0 && n < zoomItems.length) { zoomIndex = n; renderZoom(); }
+}
+previewPrev.addEventListener("click", (e) => { e.stopPropagation(); zoomStep(-1); });
+previewNext.addEventListener("click", (e) => { e.stopPropagation(); zoomStep(1); });
 previewClose.addEventListener("click", (e) => { e.stopPropagation(); hidePreview(); });
 overlay.addEventListener("click", (e) => {
   // Fermeture au clic sur le fond sombre — mais on ignore le tout premier tap
   // (celui qui a ouvert la modale) qui peut « fantôme-cliquer » le fond sur mobile.
   if (!overlay.classList.contains("locked")) return;
   if (Date.now() - zoomOpenedAt < 400) return;
-  if (!e.target.closest("#preview-actions, #preview")) hidePreview();
+  if (!e.target.closest("#preview-actions, #preview, .preview-nav, #preview-close")) hidePreview();
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") hidePreview(); });
+document.addEventListener("keydown", (e) => {
+  if (overlay.hidden || !overlay.classList.contains("locked")) {
+    if (e.key === "Escape") hidePreview();
+    return;
+  }
+  if (e.key === "Escape") hidePreview();
+  else if (e.key === "ArrowLeft") zoomStep(-1);
+  else if (e.key === "ArrowRight") zoomStep(1);
+});
+
+// Ouvre le zoom sur un bouton-carte, avec navigation sur toutes ses cartes sœurs.
+function openZoomFromButton(btn) {
+  const sibs = [...(btn.parentElement?.children || [])].filter((c) => c._zoom);
+  const items = sibs.map((c) => c._zoom);
+  const idx = sibs.indexOf(btn);
+  openZoomSession(items.length ? items : [btn._zoom], Math.max(0, idx));
+}
 
 // Vignette de carte (clic optionnel + zoom)
 function cardEl(card, onClick) {
@@ -83,9 +121,11 @@ function cardEl(card, onClick) {
   const big = card.imgBig || card.img;
   img.dataset.big = big;
   if (coarse) {
-    // Tactile : le tap ouvre le zoom (avec bouton « Choisir » si la carte est jouable).
-    return el("button", { class: "card-btn", title: card.name,
-      onclick: () => openZoom(big, card.name, onClick ? () => onClick(card) : null) }, img);
+    // Tactile : le tap ouvre le zoom (navigable ◀▶ ; bouton « Choisir » si jouable).
+    const btn = el("button", { class: "card-btn", title: card.name }, img);
+    btn._zoom = { src: big, name: card.name, pick: onClick ? () => onClick(card) : null };
+    btn.addEventListener("click", () => openZoomFromButton(btn));
+    return btn;
   }
   return onClick
     ? el("button", { class: "card-btn", title: card.name, onclick: () => onClick(card) }, img)
@@ -120,7 +160,12 @@ if (!coarse) {
   document.addEventListener("click", (e) => {
     const img = e.target.closest(".card-img");
     if (!img || img.closest(".card-btn")) return; // les .card-btn gèrent déjà leur zoom
-    openZoom(img.dataset.big, img.alt || "");
+    // Session navigable sur toutes les cartes .card-img du même conteneur.
+    const container = img.closest(".mini-grid, .pack-grid") || img.parentElement;
+    const imgs = [...container.querySelectorAll(".card-img")].filter((im) => !im.closest(".card-btn"));
+    const items = imgs.map((im) => ({ src: im.dataset.big, name: im.alt || "", pick: null }));
+    const idx = imgs.indexOf(img);
+    openZoomSession(items.length ? items : [{ src: img.dataset.big, name: img.alt || "", pick: null }], Math.max(0, idx));
   });
 }
 
