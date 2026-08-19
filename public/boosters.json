@@ -2,6 +2,9 @@
   {
     "code": "LOB",
     "name": "Legend of Blue Eyes White Dragon",
+    "fr": "La Légende du Dragon Blanc aux Yeux Bleus",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/LOB.jpg",
     "num": 355,
     "date": "2002-03-08"
@@ -9,6 +12,9 @@
   {
     "code": "MRD",
     "name": "Metal Raiders",
+    "fr": "Métal Raider",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/MRD.jpg",
     "num": 432,
     "date": "2002-06-26"
@@ -16,6 +22,9 @@
   {
     "code": "SRL",
     "name": "Spell Ruler",
+    "fr": "Maître des Magies",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/SRL.jpg",
     "num": 208,
     "date": "2002-09-16"
@@ -23,6 +32,9 @@
   {
     "code": "PSV",
     "name": "Pharaoh's Servant",
+    "fr": "Serviteur du Pharaon",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/PSV.jpg",
     "num": 315,
     "date": "2002-10-20"
@@ -30,6 +42,9 @@
   {
     "code": "LON",
     "name": "Labyrinth of Nightmare",
+    "fr": "Labyrinthe des Cauchemars",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/LON.jpg",
     "num": 315,
     "date": "2003-03-01"
@@ -37,6 +52,9 @@
   {
     "code": "LOD",
     "name": "Legacy of Darkness",
+    "fr": "La Force d'Héritage",
+    "era": "DM",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/LOD.jpg",
     "num": 202,
     "date": "2003-06-06"
@@ -44,6 +62,9 @@
   {
     "code": "PGD",
     "name": "Pharaonic Guardian",
+    "fr": "Gardien Pharaonique",
+    "era": "DM",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/PGD.jpg",
     "num": 108,
     "date": "2003-07-18"
@@ -51,6 +72,9 @@
   {
     "code": "MFC",
     "name": "Magician's Force",
+    "fr": "Force du Magicien",
+    "era": "DM",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/MFC.jpg",
     "num": 108,
     "date": "2003-10-10"
@@ -58,20 +82,29 @@
   {
     "code": "DCR",
     "name": "Dark Crisis",
+    "fr": "La Crise des Ténèbres",
+    "era": "DM",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/DCR.jpg",
     "num": 212,
     "date": "2003-12-01"
   },
   {
     "code": "IOC",
-    "name": "Invasion of Chaos: Special Edition",
+    "name": "Invasion of Chaos",
+    "fr": "L'Invasion des Ténèbres",
+    "era": "DM",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/IOC.jpg",
-    "num": 4,
-    "date": "2004-04-01"
+    "num": 224,
+    "date": "2004-03-01"
   },
   {
     "code": "AST",
     "name": "Ancient Sanctuary",
+    "fr": "Sanctuaire Ancestral",
+    "era": "DM",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/AST.jpg",
     "num": 112,
     "date": "2004-06-01"
@@ -79,55 +112,79 @@
   {
     "code": "SOD",
     "name": "Soul of the Duelist",
+    "fr": "L'Âme du Duelliste",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/SOD.jpg",
     "num": 60,
     "date": "2004-10-01"
   },
   {
     "code": "RDS",
-    "name": "Rise of Destiny: Special Edition",
+    "name": "Rise of Destiny",
+    "fr": "Avènement du Destin",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/RDS.jpg",
-    "num": 4,
-    "date": "2005-02-01"
+    "num": 60,
+    "date": "2004-11-20"
   },
   {
     "code": "FET",
     "name": "Flaming Eternity",
+    "fr": "Éternité Brûlante",
+    "era": "GX",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/FET.jpg",
     "num": 60,
     "date": "2005-03-01"
   },
   {
     "code": "TLM",
-    "name": "The Lost Millennium: Special Edition",
+    "name": "The Lost Millennium",
+    "fr": "Le Millénaire Perdu",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/TLM.jpg",
-    "num": 4,
-    "date": "2005-06-10"
+    "num": 60,
+    "date": "2005-06-01"
   },
   {
     "code": "CRV",
     "name": "Cybernetic Revolution",
+    "fr": "Révolution Cybernétique",
+    "era": "GX",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/CRV.jpg",
     "num": 60,
     "date": "2005-08-17"
   },
   {
     "code": "EEN",
-    "name": "Elemental Energy: Special Edition",
+    "name": "Elemental Energy",
+    "fr": "Énergie Élémentaire",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/EEN.jpg",
-    "num": 4,
-    "date": "2005-11-30"
+    "num": 60,
+    "date": "2005-11-16"
   },
   {
     "code": "SOI",
-    "name": "Shadow of Infinity: Special Edition",
+    "name": "Shadow of Infinity",
+    "fr": "L'Ombre de l'Infini",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/SOI.jpg",
-    "num": 4,
-    "date": "2006-04-01"
+    "num": 60,
+    "date": "2006-02-18"
   },
   {
     "code": "EOJ",
     "name": "Enemy of Justice",
+    "fr": "Ennemi du Bien",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/EOJ.jpg",
     "num": 60,
     "date": "2006-05-17"
@@ -135,6 +192,9 @@
   {
     "code": "POTD",
     "name": "Power of the Duelist",
+    "fr": "Puissance du Duelliste",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/POTD.jpg",
     "num": 60,
     "date": "2006-08-16"
@@ -142,106 +202,341 @@
   {
     "code": "CDIP",
     "name": "Cyberdark Impact",
+    "fr": "Impact des Cyberténèbres",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/CDIP.jpg",
     "num": 60,
     "date": "2006-11-15"
   },
   {
     "code": "STON",
-    "name": "Strike of Neos: Special Edition",
+    "name": "Strike of Neos",
+    "fr": "L'Attaque de Néos",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/STON.jpg",
-    "num": 2,
-    "date": "2007-03-14"
+    "num": 69,
+    "date": "2007-02-28"
   },
   {
     "code": "FOTB",
-    "name": "Force of the Breaker: Special Edition",
+    "name": "Force of the Breaker",
+    "fr": "Force du Destructeur",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/FOTB.jpg",
-    "num": 2,
-    "date": "2007-06-25"
+    "num": 69,
+    "date": "2007-05-16"
   },
   {
     "code": "TAEV",
-    "name": "Tactical Evolution: Special Edition",
+    "name": "Tactical Evolution",
+    "fr": "Évolution Tactique",
+    "era": "GX",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/TAEV.jpg",
-    "num": 2,
-    "date": "2007-09-12"
+    "num": 90,
+    "date": "2007-08-15"
   },
   {
     "code": "GLAS",
-    "name": "Gladiator's Assault: Special Edition",
+    "name": "Gladiator's Assault",
+    "fr": "Assaut du Gladiateur",
+    "era": "GX",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/GLAS.jpg",
-    "num": 2,
-    "date": "2007-12-12"
+    "num": 95,
+    "date": "2007-11-14"
   },
   {
     "code": "PTDN",
-    "name": "Phantom Darkness: Special Edition",
+    "name": "Phantom Darkness",
+    "fr": "Ténèbres Fantômes",
+    "era": "GX",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/PTDN.jpg",
-    "num": 2,
-    "date": "2008-03-12"
+    "num": 100,
+    "date": "2008-02-13"
   },
   {
     "code": "LODT",
-    "name": "Light of Destruction: Special Edition",
+    "name": "Light of Destruction",
+    "fr": "Lumière de la Destruction",
+    "era": "GX",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/LODT.jpg",
-    "num": 2,
-    "date": "2008-06-18"
+    "num": 100,
+    "date": "2008-05-13"
   },
   {
     "code": "TDGS",
-    "name": "The Duelist Genesis: Special Edition",
+    "name": "The Duelist Genesis",
+    "fr": "Génèse du Duelliste",
+    "era": "5D",
+    "rating": "bien",
     "image": "https://images.ygoprodeck.com/images/sets/TDGS.jpg",
-    "num": 2,
-    "date": "2008-10-07"
+    "num": 100,
+    "date": "2008-09-02"
   },
   {
     "code": "CSOC",
-    "name": "Crossroads of Chaos: Special Edition",
+    "name": "Crossroads of Chaos",
+    "fr": "La Croisée du Chaos",
+    "era": "5D",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/CSOC.jpg",
-    "num": 2,
-    "date": "2008-12-09"
+    "num": 100,
+    "date": "2008-11-18"
   },
   {
     "code": "CRMS",
-    "name": "Crimson Crisis: Special Edition",
+    "name": "Crimson Crisis",
+    "fr": "La Crise Écarlate",
+    "era": "5D",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/CRMS.jpg",
-    "num": 2,
-    "date": "2009-04-07"
+    "num": 100,
+    "date": "2009-03-03"
   },
   {
     "code": "RGBT",
-    "name": "Raging Battle: Special Edition",
+    "name": "Raging Battle",
+    "fr": "La Rage des Guerriers",
+    "era": "5D",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/RGBT.jpg",
-    "num": 2,
-    "date": "2009-06-23"
+    "num": 100,
+    "date": "2009-05-12"
   },
   {
     "code": "ANPR",
-    "name": "Ancient Prophecy: Special Edition",
+    "name": "Ancient Prophecy",
+    "fr": "Ancienne Prophétie",
+    "era": "5D",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/ANPR.jpg",
-    "num": 2,
-    "date": "2009-10-09"
+    "num": 100,
+    "date": "2009-09-01"
   },
   {
     "code": "SOVR",
-    "name": "Stardust Overdrive: Special Edition",
+    "name": "Stardust Overdrive",
+    "fr": "Pouvoir de la Poussière d'Étoile",
+    "era": "5D",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/SOVR.jpg",
-    "num": 2,
-    "date": "2009-12-11"
+    "num": 100,
+    "date": "2009-11-17"
   },
   {
     "code": "ABPF",
-    "name": "Absolute Powerforce: Special Edition",
+    "name": "Absolute Powerforce",
+    "fr": "Puissance Absolue",
+    "era": "5D",
+    "rating": "moyen",
     "image": "https://images.ygoprodeck.com/images/sets/ABPF.jpg",
-    "num": 2,
-    "date": "2010-03-26"
+    "num": 100,
+    "date": "2010-02-12"
   },
   {
     "code": "TSHD",
-    "name": "The Shining Darkness Sneak Peek Participation Card",
+    "name": "The Shining Darkness",
+    "fr": "Les Ténèbres Scintillantes",
+    "era": "5D",
+    "rating": "nul",
     "image": "https://images.ygoprodeck.com/images/sets/TSHD.jpg",
-    "num": 1,
-    "date": "2010-05-01"
+    "num": 100,
+    "date": "2010-05-07"
+  },
+  {
+    "code": "DREV",
+    "name": "Duelist Revolution",
+    "fr": "Révolution des Duellistes",
+    "era": "5D",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/DREV.jpg",
+    "num": 100,
+    "date": "2010-08-17"
+  },
+  {
+    "code": "STBL",
+    "name": "Starstrike Blast",
+    "fr": "Explosion des Étoiles",
+    "era": "5D",
+    "rating": "nul",
+    "image": "https://images.ygoprodeck.com/images/sets/STBL.jpg",
+    "num": 100,
+    "date": "2010-11-11"
+  },
+  {
+    "code": "STOR",
+    "name": "Storm of Ragnarok",
+    "fr": "La Tempête de Ragnarök",
+    "era": "5D",
+    "rating": "nul",
+    "image": "https://images.ygoprodeck.com/images/sets/STOR.jpg",
+    "num": 100,
+    "date": "2011-02-08"
+  },
+  {
+    "code": "EXVC",
+    "name": "Extreme Victory",
+    "fr": "Victoire Absolue",
+    "era": "5D",
+    "rating": "moyen",
+    "image": "https://images.ygoprodeck.com/images/sets/EXVC.jpg",
+    "num": 100,
+    "date": "2011-05-06"
+  },
+  {
+    "code": "GENF",
+    "name": "Generation Force",
+    "fr": "Génération Force",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/GENF.jpg",
+    "num": 100,
+    "date": "2011-08-16"
+  },
+  {
+    "code": "PHSW",
+    "name": "Photon Shockwave",
+    "fr": "Onde de Choc Photon",
+    "era": "ZX",
+    "rating": "moyen",
+    "image": "https://images.ygoprodeck.com/images/sets/PHSW.jpg",
+    "num": 100,
+    "date": "2011-11-10"
+  },
+  {
+    "code": "ORCS",
+    "name": "Order of Chaos",
+    "fr": "Ordre du Chaos",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/ORCS.jpg",
+    "num": 100,
+    "date": "2012-01-20"
+  },
+  {
+    "code": "GAOV",
+    "name": "Galactic Overlord",
+    "fr": "Seigneur Galactique",
+    "era": "ZX",
+    "rating": "moyen",
+    "image": "https://images.ygoprodeck.com/images/sets/GAOV.jpg",
+    "num": 100,
+    "date": "2012-05-08"
+  },
+  {
+    "code": "REDU",
+    "name": "Return of the Duelist",
+    "fr": "Le Retour du Duelliste",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/REDU.jpg",
+    "num": 100,
+    "date": "2012-08-24"
+  },
+  {
+    "code": "ABYR",
+    "name": "Abyss Rising",
+    "fr": "L'Abomination des Abysses",
+    "era": "ZX",
+    "rating": "moyen",
+    "image": "https://images.ygoprodeck.com/images/sets/ABYR.jpg",
+    "num": 100,
+    "date": "2012-11-09"
+  },
+  {
+    "code": "CBLZ",
+    "name": "Cosmo Blazer",
+    "fr": "Le Fléau du Cosmos",
+    "era": "ZX",
+    "rating": "moyen",
+    "image": "https://images.ygoprodeck.com/images/sets/CBLZ.jpg",
+    "num": 100,
+    "date": "2013-01-25"
+  },
+  {
+    "code": "LTGY",
+    "name": "Lord of the Tachyon Galaxy",
+    "fr": "Le Seigneur de la Galaxie Tachyon",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/LTGY.jpg",
+    "num": 100,
+    "date": "2013-05-17"
+  },
+  {
+    "code": "JOTL",
+    "name": "Judgment of the Light",
+    "fr": "Le Jugement de la Lumière",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/JOTL.jpg",
+    "num": 100,
+    "date": "2013-08-08"
+  },
+  {
+    "code": "SHSP",
+    "name": "Shadow Specters",
+    "fr": "Spectres de l'Ombre",
+    "era": "ZX",
+    "rating": "nul",
+    "image": "https://images.ygoprodeck.com/images/sets/SHSP.jpg",
+    "num": 100,
+    "date": "2013-11-08"
+  },
+  {
+    "code": "LVAL",
+    "name": "Legacy of the Valiant",
+    "fr": "L'Héritage du Valiant",
+    "era": "ZX",
+    "rating": "nul",
+    "image": "https://images.ygoprodeck.com/images/sets/LVAL.jpg",
+    "num": 100,
+    "date": "2014-01-24"
+  },
+  {
+    "code": "PRIO",
+    "name": "Primal Origin",
+    "fr": "Origine Primordiale",
+    "era": "ZX",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/PRIO.jpg",
+    "num": 100,
+    "date": "2014-05-16"
+  },
+  {
+    "code": "BP01",
+    "name": "Battle Pack: Epic Dawn",
+    "fr": "Battle Pack : L'Aube Épique",
+    "era": "BP",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/BP01.jpg",
+    "num": 220,
+    "date": "2012-05-24"
+  },
+  {
+    "code": "BP02",
+    "name": "Battle Pack 2: War of the Giants",
+    "fr": "Battle Pack 2 : La Guerre des Géants",
+    "era": "BP",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/BP02.jpg",
+    "num": 215,
+    "date": "2013-06-28"
+  },
+  {
+    "code": "BP03",
+    "name": "Battle Pack 3: Monster League",
+    "fr": "Battle Pack 3 : Ligue des Monstres",
+    "era": "BP",
+    "rating": "bien",
+    "image": "https://images.ygoprodeck.com/images/sets/BP03.jpg",
+    "num": 237,
+    "date": "2014-07-31"
   }
 ]

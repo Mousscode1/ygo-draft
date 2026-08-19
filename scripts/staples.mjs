@@ -1,0 +1,107 @@
+// Listes de "staples" génériques (cartes jouables dans la plupart des decks),
+// résolues en passcodes via la base YGOPRODeck. Objectif : exhaustivité.
+// Les noms doivent correspondre EXACTEMENT au set_name anglais de l'API.
+
+export const STAPLE_MONSTERS = [
+  // Hand traps / floodgates mobiles
+  "Ash Blossom & Joyous Spring", "Ghost Ogre & Snow Rabbit", "Ghost Belle & Haunted Mansion",
+  "Ghost Reaper & Winter Cherries", "Droll & Lock Bird", "Maxx \"C\"", "Nibiru, the Primal Being",
+  "Effect Veiler", "D.D. Crow", "Skull Meister", "Retaliating \"C\"", "PSY-Framegear Gamma",
+  "Fantastical Dragon Phantazmay", "Artifact Lancea",
+  // Boss / relance générique en main
+  "Gorz the Emissary of Darkness", "Tragoedia", "Battle Fader", "Swift Scarecrow",
+  "Marshmallon", "Spirit Reaper", "Kuriboh", "Winged Kuriboh",
+  // Chaos / DARK toolbox
+  "Black Luster Soldier - Envoy of the Beginning", "Chaos Emperor Dragon - Envoy of the End",
+  "Chaos Sorcerer", "Dark Armed Dragon", "Tour Guide From the Underworld", "Dark Grepher",
+  "Armageddon Knight", "Night Assailant",
+  // Recruteurs / recherche
+  "Sangan", "Witch of the Black Forest", "Mystic Tomato", "Shining Angel", "Giant Rat",
+  "Flying Kamakiri #1", "UFO Turtle", "Pyramid Turtle", "Nimble Momonga",
+  "Mother Grizzly", "The Snake Hair",
+  // Contrôle / disruption
+  "Breaker the Magical Warrior", "Exiled Force", "Card Trooper", "Morphing Jar",
+  "Cyber Dragon", "Thunder King Rai-Oh", "Banisher of the Radiance", "Fossil Dyna Pachycephalo",
+  "Doomcaliber Knight", "Snipe Hunter", "Neo-Spacian Grand Mole", "D.D. Warrior Lady",
+  "D.D. Assailant", "Man-Eater Bug", "Penguin Soldier", "Old Vindictive Magician",
+  "Magician of Faith", "Ryko, Lightsworn Hunter", "Mask of Darkness",
+  // Gros beaters vanilla/quasi-vanilla génériques
+  "Zombyra the Dark", "Berserk Gorilla", "Goblin Attack Force", "Mad Dog of Darkness",
+  "Gene-Warped Warwolf", "Vorse Raider", "Archfiend Soldier", "Blade Knight",
+  "Mechanicalchaser", "The Fiend Megacyber", "Jinzo", "Airknight Parshath",
+  "Kycoo the Ghost Destroyer", "Blast Sphere",
+  // Monarques
+  "Mobius the Frost Monarch", "Raiza the Storm Monarch", "Caius the Shadow Monarch",
+  "Thestalos the Firestorm Monarch", "Granmarg the Rock Monarch", "Zaborg the Thunder Monarch",
+  "Vanity's Fiend", "Majesty's Fiend",
+  // Tuners / moteur Synchro générique
+  "Plaguespreader Zombie", "Glow-Up Bulb", "Spore", "Junk Synchron", "Krebons",
+  "Tuningware", "Quillbolt Hedgehog", "Doppelwarrior", "Level Eater", "Debris Dragon",
+  "Effect Veiler", "Mathematician", "Summoner Monk", "Magical Merchant", "Cardcar D",
+  "Reborn Tengu", "Rescue Cat", "Rescue Rabbit", "Dandylion", "Lonefire Blossom",
+  "Snowman Eater", "Treeborn Frog", "Dupe Frog", "Swap Frog", "Ronintoadin", "Grandsoil the Elemental Lord",
+];
+
+export const STAPLE_SPELLS = [
+  // Pioche / recherche
+  "Pot of Greed", "Graceful Charity", "Pot of Duality", "Pot of Avarice", "Pot of Desires",
+  "Pot of Extravagance", "Pot of Prosperity", "Upstart Goblin", "Reinforcement of the Army",
+  "Foolish Burial", "Allure of Darkness", "Trade-In", "Magical Mallet", "Painful Choice",
+  "Card Destruction", "Hand Destruction", "Reload", "Card of Demise", "Card of Sanctity",
+  "Gold Sarcophagus", "Different Dimension Capsule", "Terraforming", "Set Rotation",
+  "The Warrior Returning Alive", "Salvage", "Dark Factory of Mass Production",
+  "Magical Stone Excavation", "Spell Reproduction", "Recycle", "Reasoning", "Monster Gate",
+  // Destruction / removal
+  "Dark Hole", "Raigeki", "Lightning Vortex", "Smashing Ground", "Fissure", "Hammer Shot",
+  "Tribute to the Doomed", "Nobleman of Crossout", "Nobleman of Extermination", "Shield Crush",
+  "Soul Release", "Swords of Revealing Light", "Swords of Concealing Light",
+  "Mystical Space Typhoon", "Cosmic Cyclone", "Twin Twisters", "Harpie's Feather Duster",
+  "Heavy Storm", "Giant Trunade", "Lightning Storm", "Burial from a Different Dimension",
+  // Réanimation / vol
+  "Monster Reborn", "Premature Burial", "Change of Heart", "Brain Control", "Mind Control",
+  "Snatch Steal", "Creature Swap", "Enemy Controller", "Soul Exchange", "Owner's Seal",
+  // Protection / combat tricks
+  "Book of Moon", "Book of Eclipse", "Forbidden Chalice", "Forbidden Lance", "Forbidden Dress",
+  "Forbidden Droplet", "Rush Recklessly", "Poison of the Old Man", "Scapegoat", "Double Summon",
+  "Limiter Removal", "Ekibyo Drakmord",
+  // Floodgates / terrains "spell"
+  "Level Limit - Area B", "Dimensional Fissure", "Deck Lockdown",
+  // Équipements génériques
+  "United We Stand", "Mage Power", "Axe of Despair", "Big Bang Shot", "Fairy Meteor Crush",
+  "Megamorph", "Sword of Deep-Seated", "Malevolent Nuzzler", "Cestus of Dagla", "Blustering Winds",
+  // Fusion / niveau
+  "Instant Fusion", "Polymerization", "Future Fusion", "Miracle Fusion",
+  // Terrains / floodgates spell
+  "Chicken Game", "Mystic Mine", "Soul Absorption", "One Day of Peace", "Gravekeeper's Servant",
+  // Modernes génériques
+  "Called by the Grave", "Crossout Designator", "Triple Tactics Talent", "Foolish Burial Goods",
+];
+
+export const STAPLE_TRAPS = [
+  // Battle traps
+  "Mirror Force", "Dimensional Prison", "Sakuretsu Armor", "Widespread Ruin",
+  "Magic Cylinder", "Ring of Destruction", "Mirror Wall", "Draining Shield", "Negate Attack",
+  "Scrap-Iron Scarecrow", "Waboku", "Threatening Roar", "Half or Nothing",
+  "Quaking Mirror Force", "Blazing Mirror Force", "Drowning Mirror Force", "Storming Mirror Force",
+  "Radiant Mirror Force", "Dimensional Barrier",
+  // Trap Holes
+  "Trap Hole", "Bottomless Trap Hole", "Treacherous Trap Hole", "Floodgate Trap Hole",
+  "Time-Space Trap Hole", "Void Trap Hole", "Trap Hole of Spikes", "Traptrix Trap Hole Nightmare",
+  // Removal / bounce
+  "Torrential Tribute", "Compulsory Evacuation Device", "Karma Cut", "Raigeki Break",
+  "Phoenix Wing Wind Blast", "Dust Tornado", "Chain Disappearance", "Divine Wrath",
+  // Negations / counters
+  "Solemn Judgment", "Solemn Warning", "Solemn Strike", "Seven Tools of the Bandit",
+  "Dark Bribe", "Magic Jammer", "Horn of Heaven", "Trap Stun", "Fiendish Chain",
+  "Breakthrough Skill", "Bottomless Shifting Sand",
+  // Floodgates
+  "Skill Drain", "Vanity's Emptiness", "Anti-Spell Fragrance", "Mask of Restrict",
+  "Royal Decree", "Royal Oppression", "Gravity Bind",
+  "Wall of Revealing Light", "Macro Cosmos", "There Can Be Only One",
+  "Summon Limit", "Xing Zhen Hu", "Ordeal of a Traveler", "Chain Destruction",
+  // Réanimation / valeur
+  "Call of the Haunted", "Return from the Different Dimension", "Escape from the Dark Dimension",
+  "Metal Reflect Slime", "Starlight Road", "Ceasefire", "Just Desserts", "Michizure",
+  // Modernes staples
+  "Infinite Impermanence", "Evenly Matched", "Solemn Strike", "Lost Wind",
+];

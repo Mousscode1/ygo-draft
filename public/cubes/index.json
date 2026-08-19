@@ -16,5 +16,65 @@
     "name": "Ère du Chaos (IOC + AST + SOD)",
     "desc": "Invasion of Chaos, Ancient Sanctuary, Soul of the Duelist.",
     "count": 284
+  },
+  {
+    "id": "gx-era",
+    "name": "Ère GX (TLM + CRV + EEN)",
+    "desc": "The Lost Millennium, Cybernetic Revolution, Elemental Energy.",
+    "count": 180
+  },
+  {
+    "id": "synchro-era",
+    "name": "Ère Synchro / 5D's (TDGS + CSOC + CRMS)",
+    "desc": "The Duelist Genesis, Crossroads of Chaos, Crimson Crisis.",
+    "count": 300
+  },
+  {
+    "id": "xyz-era",
+    "name": "Ère Xyz / Zexal (GENF + PHSW + ORCS)",
+    "desc": "Generation Force, Photon Shockwave, Order of Chaos.",
+    "count": 300
+  },
+  {
+    "id": "battle-pack-1",
+    "name": "Battle Pack: Epic Dawn (BP01)",
+    "desc": "Set officiel Konami pensé pour le draft/sealed.",
+    "count": 220
+  },
+  {
+    "id": "battle-pack-2",
+    "name": "Battle Pack 2: War of the Giants (BP02)",
+    "desc": "Set officiel Konami pensé pour le draft/sealed.",
+    "count": 215
+  },
+  {
+    "id": "battle-pack-3",
+    "name": "Battle Pack 3: Monster League (BP03)",
+    "desc": "Set officiel Konami pensé pour le draft/sealed.",
+    "count": 237
+  },
+  {
+    "id": "battle-packs-all",
+    "name": "Battle Packs (BP01 + BP02 + BP03)",
+    "desc": "Les trois Battle Packs réunis — le cube de draft officiel ultime.",
+    "count": 534
+  },
+  {
+    "id": "staples-monsters",
+    "name": "Staples — Monstres",
+    "desc": "Monstres génériques : hand traps, recruteurs, beaters, monarques, tuners.",
+    "count": 107
+  },
+  {
+    "id": "staples-spells",
+    "name": "Staples — Magies",
+    "desc": "Magies génériques : pioche, removal, réanimation, équipements, floodgates.",
+    "count": 100
+  },
+  {
+    "id": "staples-traps",
+    "name": "Staples — Pièges",
+    "desc": "Pièges génériques : battle traps, negations, floodgates, Trap Holes.",
+    "count": 71
   }
 ]

@@ -7,7 +7,13 @@ import { isExtraDeckCard, downloadYdk } from "./ydk.js";
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
 const banner = $("#banner");
+const overlay = $("#preview-overlay");
 const preview = $("#preview");
+const previewActions = $("#preview-actions");
+const previewClose = $("#preview-close");
+
+// Appareil tactile (pas de vrai survol) → on bascule sur une modale verrouillée.
+const coarse = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -30,36 +36,85 @@ function showError(msg) {
   if (msg) setTimeout(() => (banner.hidden = true), 4000);
 }
 
-// Vignette de carte (clic optionnel + aperçu agrandi au survol)
+// --- Aperçu carte : flottant au survol (souris) ou modale verrouillée (tactile) ---
+function hidePreview() {
+  overlay.hidden = true;
+  overlay.className = "preview-overlay";
+  previewActions.replaceChildren();
+}
+function showFloating(src) {
+  overlay.className = "preview-overlay floating";
+  preview.src = src;
+  overlay.hidden = false;
+}
+// Modale qui reste à l'écran ; se ferme via ✕, tap sur le fond, ou Échap.
+function openZoom(src, name, onPick) {
+  overlay.className = "preview-overlay locked";
+  preview.src = src;
+  preview.alt = name || "";
+  previewActions.replaceChildren(
+    onPick
+      ? el("button", { class: "primary big",
+          onclick: (e) => { e.stopPropagation(); hidePreview(); onPick(); } }, "✅ Choisir cette carte")
+      : null);
+  overlay.hidden = false;
+}
+previewClose.addEventListener("click", (e) => { e.stopPropagation(); hidePreview(); });
+overlay.addEventListener("click", (e) => {
+  // clic sur le fond sombre (hors image / boutons) → fermeture
+  if (overlay.classList.contains("locked") && !e.target.closest("#preview-actions, #preview")) hidePreview();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hidePreview(); });
+
+// Vignette de carte (clic optionnel + zoom)
 function cardEl(card, onClick) {
   const img = el("img", {
     class: "card-img", src: card.img, alt: card.name,
     loading: "lazy", draggable: "false",
   });
-  img.dataset.big = card.imgBig || card.img;
-  const node = onClick
+  const big = card.imgBig || card.img;
+  img.dataset.big = big;
+  if (coarse) {
+    // Tactile : le tap ouvre le zoom (avec bouton « Choisir » si la carte est jouable).
+    return el("button", { class: "card-btn", title: card.name,
+      onclick: () => openZoom(big, card.name, onClick ? () => onClick(card) : null) }, img);
+  }
+  return onClick
     ? el("button", { class: "card-btn", title: card.name, onclick: () => onClick(card) }, img)
     : el("span", { class: "card-btn", title: card.name }, img);
-  return node;
 }
 
 // aperçu agrandi global (délégation)
-document.addEventListener("mouseover", (e) => {
-  const img = e.target.closest(".card-img");
-  if (!img) return;
-  preview.src = img.dataset.big;
-  preview.hidden = false;
-});
-document.addEventListener("mousemove", (e) => {
-  if (preview.hidden) return;
-  const x = Math.min(e.clientX + 18, innerWidth - 250);
-  const y = Math.min(e.clientY + 18, innerHeight - 360);
-  preview.style.left = x + "px";
-  preview.style.top = y + "px";
-});
-document.addEventListener("mouseout", (e) => {
-  if (e.target.closest(".card-img")) preview.hidden = true;
-});
+if (!coarse) {
+  document.addEventListener("mouseover", (e) => {
+    const img = e.target.closest(".card-img");
+    if (!img) return;
+    showFloating(img.dataset.big);
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (overlay.hidden || !overlay.classList.contains("floating")) return;
+    // Auto-correction : si le curseur n'est plus sur une carte (mouseout parfois
+    // manqué quand la carte survolée est retirée du DOM), on masque l'aperçu.
+    if (!e.target.closest(".card-img")) { hidePreview(); return; }
+    const x = Math.min(e.clientX + 18, innerWidth - 250);
+    const y = Math.min(e.clientY + 18, innerHeight - 360);
+    preview.style.left = x + "px";
+    preview.style.top = y + "px";
+  });
+  document.addEventListener("mouseout", (e) => {
+    if (e.target.closest(".card-img")) hidePreview();
+  });
+  // Un clic (pick, action deckbuilder…) re-rend la vue et retire la carte survolée
+  // → on masque l'aperçu dès le mousedown, avant que le mouseout ne puisse manquer.
+  document.addEventListener("mousedown", hidePreview);
+} else {
+  // Tactile : zoom aussi pour les cartes non-jouables (deckbuilder, réserve) rendues en .card-img brut.
+  document.addEventListener("click", (e) => {
+    const img = e.target.closest(".card-img");
+    if (!img || img.closest(".card-btn")) return; // les .card-btn gèrent déjà leur zoom
+    openZoom(img.dataset.big, img.alt || "");
+  });
+}
 
 // ============================================================
 //  État client
@@ -174,12 +229,27 @@ function renderHome() {
       startPolling();
     } catch (e) { showError(e.message); }
   };
+  // Draft solo instantané (config par défaut) — pratique pour tester.
+  const soloTest = async () => {
+    const name = getName() || "Solo";
+    try {
+      const { code, playerId } = await api.createLobby(name,
+        { ...DEFAULT_CONFIG, mode: "booster", maxPlayers: 1 });
+      setSession(code, playerId);
+      await api.start(code, playerId);
+      startPolling();
+    } catch (e) { showError(e.message); }
+  };
 
   app.replaceChildren(
     el("div", { class: "panel" },
       el("h2", {}, "Rejoindre une partie"),
       el("label", {}, "Pseudo", nameInput),
-      el("div", { class: "row" }, el("button", { class: "primary", onclick: create }, "Créer un lobby")),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: create }, "Créer un lobby"),
+        el("button", { onclick: soloTest, title: "Lance un draft solo avec la config par défaut (3 boosters LOB)" },
+          "🎯 Draft solo (test)")),
+      el("p", { class: "muted small" }, "Le draft solo te fait piocher tout le paquet carte par carte — idéal pour tester."),
       el("hr"),
       el("label", {}, "Code du lobby", codeInput),
       el("button", { onclick: join }, "Rejoindre")
@@ -263,6 +333,8 @@ function renderNoahSetup() {
     el("option", { value: "50" }, "50 cartes"),
     el("option", { value: "60" }, "60 cartes"));
 
+  const highlander = el("input", { type: "checkbox" });
+
   const startBtn = el("button", { class: "primary", disabled: "",
     onclick: async () => {
       startBtn.disabled = true;
@@ -271,7 +343,7 @@ function renderNoahSetup() {
       try {
         const cards = await api.cards(cubeIds);
         if (!cards.length) throw new Error("vide");
-        renderNoah(cards, +speed.value, +target.value, +cols.value);
+        renderNoah(cards, +speed.value, +target.value, +cols.value, highlander.checked);
       } catch {
         showError("Échec du chargement des cartes");
         startBtn.disabled = false; startBtn.textContent = "⚡ Entrer dans la matrice";
@@ -289,6 +361,8 @@ function renderNoahSetup() {
       el("label", {}, "Vitesse de défilement", speed),
       el("label", {}, "Cartes par ligne", cols),
       el("label", {}, "Objectif de cartes", target),
+      el("label", { class: "check" }, highlander,
+        el("span", {}, "🃏 Mode Highlander (chaque carte une seule fois)")),
       status,
       el("p", { class: "muted small" }, "Un mur de cartes défile : clique pour les extraire. Quand l'objectif est atteint, passe au deckbuilder puis exporte le .ydk."),
       el("div", { class: "row" }, startBtn))
@@ -302,10 +376,21 @@ function stopNoah() {
 // Dimensions d'une carte (ratio officiel ~59:86)
 const CARD_W = 116, CARD_H = Math.round((CARD_W * 86) / 59), GAP = 12, ROW_H = CARD_H + GAP;
 
-function renderNoah(pool, stepMs, targetN, colsPref) {
+function renderNoah(pool, stepMs, targetN, colsPref, highlander = false) {
   state.phase = "noah";
+  // En Highlander, on ne peut pas dépasser le nombre de cartes uniques du cube.
+  if (highlander) targetN = Math.min(targetN, pool.length);
   // stepMs et colsPref sont modifiables en direct via le panneau de réglages
-  noah = { picks: [], alive: true, raf: 0, pool, celebrated: false, stepMs, colsPref: colsPref || 0, rebuild: null };
+  noah = { picks: [], pickedIds: new Set(), highlander, alive: true, raf: 0,
+    pool, celebrated: false, stepMs, colsPref: colsPref || 0, rebuild: null };
+
+  // Tire une carte du pool ; en Highlander, évite celles déjà extraites.
+  const pickFromPool = () => {
+    if (!highlander || noah.pickedIds.size >= pool.length) return rndOf(pool);
+    let c, guard = 0;
+    do { c = rndOf(pool); } while (noah.pickedIds.has(c.id) && ++guard < 50);
+    return c;
+  };
 
   const counter = el("span", { class: "noah-count" }, "0");
   const goal = el("span", { class: "muted" }, ` / ${targetN}`);
@@ -391,15 +476,23 @@ function renderNoah(pool, stepMs, targetN, colsPref) {
   function capture(cardEl) {
     if (cardEl.dataset.busy || !cardEl._card) return;
     const card = cardEl._card;
+    if (highlander && noah.pickedIds.has(card.id)) {
+      // Déjà extraite : refus (buzz + secousse), on la remplace aussitôt.
+      beep(160, 0.12, "sawtooth", 0.05);
+      cardEl.classList.add("rejected");
+      setTimeout(() => { cardEl.classList.remove("rejected"); if (cardEl.isConnected) setCard(cardEl, pickFromPool()); }, 360);
+      return;
+    }
     cardEl.dataset.busy = "1";
     beep(880, 0.06, "square", 0.05);
     setTimeout(() => beep(1245, 0.05, "square", 0.04), 55);
     matrixDissolve(cardEl);
+    if (highlander) noah.pickedIds.add(card.id);
     noah.picks.push(card);
     updateProgress();
     setTimeout(() => {
       if (cardEl.isConnected) {
-        setCard(cardEl, rndOf(pool));   // on refait apparaître une nouvelle carte
+        setCard(cardEl, pickFromPool());   // on refait apparaître une nouvelle carte
         cardEl.dataset.busy = "";
         cardEl.classList.remove("dissolving");
       }
@@ -407,7 +500,7 @@ function renderNoah(pool, stepMs, targetN, colsPref) {
   }
 
   function makeCard() {
-    const card = rndOf(pool);
+    const card = pickFromPool();
     const node = el("div", { class: "grid-card", title: card.name },
       el("img", { src: card.img, alt: card.name, draggable: "false", loading: "lazy" }));
     node._card = card;
@@ -422,16 +515,23 @@ function renderNoah(pool, stepMs, targetN, colsPref) {
   }
 
   // construction initiale + boucle de défilement (rAF)
-  let curCols = 6, offset = 0;
+  // rowH est MESURÉ sur le DOM : les cartes s'étirent en 1fr, donc la hauteur
+  // réelle d'une rangée diffère de l'estimation ROW_H. Utiliser la vraie valeur
+  // supprime le micro-saut (« rebond ») à chaque recyclage de rangée.
+  let curCols = 6, offset = 0, rowH = ROW_H;
   function buildGrid() {
     const stageW = stage.clientWidth || 800;
     const stageH = stage.clientHeight || 460;
     const auto = Math.max(2, Math.floor((stageW + GAP) / (CARD_W + GAP)));
     curCols = noah.colsPref > 0 ? noah.colsPref : auto;
-    const rows = Math.ceil(stageH / ROW_H) + 2;
     track.replaceChildren();
     track.style.setProperty("--cols", curCols);
-    for (let r = 0; r < rows; r++) track.appendChild(makeRow(curCols));
+    // première rangée « sonde » pour mesurer la hauteur réelle (aspect-ratio → dispo sans image chargée)
+    const probe = makeRow(curCols);
+    track.appendChild(probe);
+    rowH = probe.getBoundingClientRect().height || ROW_H;
+    const rows = Math.ceil(stageH / rowH) + 3;
+    for (let r = 1; r < rows; r++) track.appendChild(makeRow(curCols));
     offset = 0;
   }
   noah.rebuild = buildGrid;
@@ -441,10 +541,10 @@ function renderNoah(pool, stepMs, targetN, colsPref) {
     let last = performance.now();
     (function loop(t) {
       if (!noah || !noah.alive) return;
-      const pxPerMs = ROW_H / noah.stepMs; // vitesse ajustable en direct
+      const pxPerMs = rowH / noah.stepMs; // vitesse ajustable en direct
       offset += pxPerMs * (t - last); last = t;
-      while (offset >= ROW_H) {
-        offset -= ROW_H;
+      while (offset >= rowH) {
+        offset -= rowH;
         track.removeChild(track.firstElementChild);
         track.appendChild(makeRow(curCols));
       }
@@ -460,18 +560,23 @@ function renderNoah(pool, stepMs, targetN, colsPref) {
 async function renderCatalog() {
   state.phase = "catalog";
   const cat = await api.boosters().catch(() => []);
+  const shown = cat.filter(matchesFilter);
   app.replaceChildren(
     el("div", { class: "panel" },
       el("div", { class: "row spread" },
         el("h2", {}, `Boosters disponibles (${cat.length})`),
         el("button", { onclick: renderHome }, "← Retour")),
+      filterBar(renderCatalog),
+      el("p", { class: "muted small" }, `${shown.length} booster(s) affiché(s).`),
       el("div", { class: "booster-pick" },
-        ...cat.map((b) =>
+        ...shown.map((b) =>
           el("div", { class: "booster-card",
+            title: RATING_LABEL[b.rating] || "",
             onclick: () => renderSetContents(b) },
-            el("img", { class: "booster-img", src: b.image, alt: b.name, title: b.name, loading: "lazy" }),
-            el("div", { class: "booster-label" }, b.code),
-            el("div", { class: "muted small" }, b.name)))))
+            ratingDot(b),
+            el("img", { class: "booster-img", src: b.image, alt: b.name, loading: "lazy" }),
+            el("div", { class: "booster-label" }, b.code, eraTag(b)),
+            el("div", { class: "muted small" }, b.fr || b.name)))))
   );
 }
 
@@ -574,11 +679,78 @@ function cubeFields(cfg, isHost, update) {
   ];
 }
 
+// --- Drafts de packs sauvegardés (localStorage) ---
+const PRESETS_KEY = "boosterPresets";
+const loadPresets = () => { try { return JSON.parse(localStorage.getItem(PRESETS_KEY)) || []; } catch { return []; } };
+const savePresets = (list) => localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
+// Re-render immédiat du lobby (les presets sont locaux, hors config serveur).
+const refreshLobby = () => { if (snapshot && snapshot.lobby?.phase === "lobby") renderLobby(snapshot); };
+
+// --- Filtres de boosters (ère + aptitude au draft) ---
+const ERAS = [["", "Toutes"], ["DM", "DM"], ["GX", "GX"], ["5D", "5D's"], ["ZX", "Zexal"], ["BP", "Battle Pack"]];
+const ERA_LABEL = { DM: "Duel Monsters", GX: "GX", "5D": "5D's", ZX: "Zexal", BP: "Battle Pack" };
+const RATINGS = [["", "Toutes"], ["bien", "🟢 Bien"], ["moyen", "🟡 Moyen"], ["nul", "🔴 Nul"]];
+const RATING_LABEL = { bien: "🟢 Bien pour le draft", moyen: "🟡 Moyen pour le draft", nul: "🔴 Déconseillé en draft" };
+let boosterFilter = { era: "", rating: "" };
+const matchesFilter = (b) =>
+  (!boosterFilter.era || b.era === boosterFilter.era) &&
+  (!boosterFilter.rating || b.rating === boosterFilter.rating);
+
+// Barre de filtres réutilisable ; onChange re-rend l'écran courant.
+function filterBar(onChange) {
+  const chip = (group, val, label) =>
+    el("button", { class: "chip" + (boosterFilter[group] === val ? " active" : ""),
+      onclick: () => { boosterFilter[group] = val; onChange(); } }, label);
+  return el("div", { class: "filter-bar" },
+    el("div", { class: "chip-row" }, el("span", { class: "chip-lbl" }, "Ère :"),
+      ...ERAS.map(([v, l]) => chip("era", v, l))),
+    el("div", { class: "chip-row" }, el("span", { class: "chip-lbl" }, "Draft :"),
+      ...RATINGS.map(([v, l]) => chip("rating", v, l))));
+}
+// Pastille de note (couleur) + tag d'ère à poser sur une vignette de booster.
+const ratingDot = (b) => el("span", { class: "rate rate-" + b.rating, title: RATING_LABEL[b.rating] || "" });
+const eraTag = (b) => el("span", { class: "era-tag" }, ERA_LABEL[b.era] || b.era);
+
 // --- Champs de configuration : mode Booster (sélection visuelle) ---
 function boosterFields(cfg, isHost, update) {
   const list = cfg.boosters || [];
   const total = list.reduce((a, b) => a + (b.count || 0), 0);
   const countOf = (name) => list.find((b) => b.set === name)?.count || 0;
+
+  // Presets : sauvegarder / charger la composition de boosters courante.
+  const presets = loadPresets();
+  const nameInput = el("input", { placeholder: "Nom du draft (ex : Retro 3 packs)", disabled: !isHost });
+  const saveBtn = el("button", { disabled: !isHost, onclick: () => {
+    const nm = nameInput.value.trim();
+    if (!nm) return showError("Donne un nom au draft");
+    if (!list.length) return showError("Aucun booster à sauvegarder");
+    savePresets([...presets.filter((p) => p.name !== nm), { name: nm, boosters: list }]);
+    showError(`Draft « ${nm} » sauvegardé ✅`);
+    refreshLobby();
+  } }, "💾 Sauvegarder");
+  const presetSelect = el("select", { disabled: !isHost || !presets.length },
+    el("option", { value: "" }, presets.length ? "— Charger un draft sauvegardé —" : "— Aucun draft sauvegardé —"),
+    ...presets.map((p) => {
+      const n = (p.boosters || []).reduce((a, b) => a + (b.count || 0), 0);
+      return el("option", { value: p.name }, `${p.name} (${n} booster${n > 1 ? "s" : ""})`);
+    }));
+  const loadBtn = el("button", { disabled: !isHost, onclick: () => {
+    const p = presets.find((x) => x.name === presetSelect.value);
+    if (!p) return showError("Choisis un draft à charger");
+    update({ boosters: p.boosters });
+    showError(`Draft « ${p.name} » chargé ✅`);
+  } }, "📥 Charger");
+  const delBtn = el("button", { disabled: !isHost, title: "Supprimer ce draft", onclick: () => {
+    const nm = presetSelect.value;
+    if (!nm) return;
+    savePresets(presets.filter((p) => p.name !== nm));
+    showError(`Draft « ${nm} » supprimé`);
+    refreshLobby();
+  } }, "🗑");
+  const presetsBox = el("fieldset", { class: "presets" },
+    el("label", {}, "💾 Drafts de packs sauvegardés"),
+    el("div", { class: "row" }, presetSelect, loadBtn, delBtn),
+    el("div", { class: "row" }, nameInput, saveBtn));
 
   const setCount = (name, n) => {
     n = Math.max(0, n);
@@ -587,16 +759,18 @@ function boosterFields(cfg, isHost, update) {
     update({ boosters: next });
   };
 
-  // grille des boosters cliquables (clic = +1, badge = quantité)
+  // grille des boosters cliquables (clic = +1, badge = quantité), filtrée
+  const shown = boosterCatalog.filter(matchesFilter);
   const grid = el("div", { class: "booster-pick" },
-    ...boosterCatalog.map((b) => {
+    ...shown.map((b) => {
       const n = countOf(b.name);
-      return el("div", { class: "booster-card" + (n ? " active" : "") },
+      return el("div", { class: "booster-card" + (n ? " active" : ""), title: `${b.fr || b.name}\n${RATING_LABEL[b.rating] || ""}` },
+        ratingDot(b),
         n ? el("span", { class: "badge" }, "×" + n) : null,
-        el("img", { class: "booster-img", src: b.image, alt: b.name, title: b.name,
+        el("img", { class: "booster-img", src: b.image, alt: b.name,
           loading: "lazy",
           onclick: isHost ? () => setCount(b.name, countOf(b.name) + 1) : undefined }),
-        el("div", { class: "booster-label" }, b.code),
+        el("div", { class: "booster-label" }, b.code, eraTag(b)),
         isHost && n
           ? el("div", { class: "row qty-row" },
               el("button", { onclick: () => setCount(b.name, n - 1) }, "−"),
@@ -607,6 +781,9 @@ function boosterFields(cfg, isHost, update) {
 
   return [
     el("p", { class: "muted" }, `Total : ${total} booster(s) / joueur — clique sur un booster pour l'ajouter.`),
+    presetsBox,
+    filterBar(refreshLobby),
+    el("p", { class: "muted small" }, `${shown.length} booster(s) affiché(s).`),
     grid,
   ];
 }
@@ -661,7 +838,9 @@ function renderLobby(snap) {
           el("button", { onclick: () => api.setReady(l.code, state.playerId, !me?.ready).catch((e) => showError(e.message)) },
             me?.ready ? "Annuler prêt" : "Je suis prêt"),
           isHost && el("button", { class: "primary",
-            onclick: () => api.start(l.code, state.playerId).catch((e) => showError(e.message)) }, "Lancer le draft"))
+            title: l.players.length < 2 ? "Tu peux lancer seul pour tester" : "",
+            onclick: () => api.start(l.code, state.playerId).catch((e) => showError(e.message)) },
+            l.players.length < 2 ? "Lancer (solo)" : "Lancer le draft"))
       )
     )
   );
@@ -671,6 +850,7 @@ function renderLobby(snap) {
 //  Écran : Draft
 // ============================================================
 function renderDraft(snap) {
+  hidePreview(); // le re-render périodique retire la carte survolée : on évite un aperçu figé
   const d = snap.draft;
   if (!d) { app.replaceChildren(el("div", { class: "panel" }, "Préparation du draft…")); return; }
 

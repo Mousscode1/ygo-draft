@@ -357,7 +357,7 @@ const server = createServer(async (req, res) => {
       }
       if (path === "/api/lobby/start") {
         if (!me.isHost) return send(res, 403, { error: "Seul l'hôte peut lancer" });
-        if (l.players.length < 2) return send(res, 400, { error: "Il faut au moins 2 joueurs" });
+        if (l.players.length < 1) return send(res, 400, { error: "Aucun joueur" });
         l.draft = await Draft.create(l.config, l.players.map((p) => p.id));
         l.phase = "drafting";
         return send(res, 200, { ok: true });
