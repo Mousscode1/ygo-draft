@@ -47,7 +47,11 @@ function showFloating(src) {
   preview.src = src;
   overlay.hidden = false;
 }
+// Ne masque que l'aperçu flottant (survol souris), jamais la modale tactile verrouillée.
+function hideHoverPreview() { if (overlay.classList.contains("floating")) hidePreview(); }
+
 // Modale qui reste à l'écran ; se ferme via ✕, tap sur le fond, ou Échap.
+let zoomOpenedAt = 0;
 function openZoom(src, name, onPick) {
   overlay.className = "preview-overlay locked";
   preview.src = src;
@@ -58,11 +62,15 @@ function openZoom(src, name, onPick) {
           onclick: (e) => { e.stopPropagation(); hidePreview(); onPick(); } }, "✅ Choisir cette carte")
       : null);
   overlay.hidden = false;
+  zoomOpenedAt = Date.now();
 }
 previewClose.addEventListener("click", (e) => { e.stopPropagation(); hidePreview(); });
 overlay.addEventListener("click", (e) => {
-  // clic sur le fond sombre (hors image / boutons) → fermeture
-  if (overlay.classList.contains("locked") && !e.target.closest("#preview-actions, #preview")) hidePreview();
+  // Fermeture au clic sur le fond sombre — mais on ignore le tout premier tap
+  // (celui qui a ouvert la modale) qui peut « fantôme-cliquer » le fond sur mobile.
+  if (!overlay.classList.contains("locked")) return;
+  if (Date.now() - zoomOpenedAt < 400) return;
+  if (!e.target.closest("#preview-actions, #preview")) hidePreview();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hidePreview(); });
 
@@ -850,7 +858,7 @@ function renderLobby(snap) {
 //  Écran : Draft
 // ============================================================
 function renderDraft(snap) {
-  hidePreview(); // le re-render périodique retire la carte survolée : on évite un aperçu figé
+  hideHoverPreview(); // ferme l'aperçu SURVOL (desktop) au re-render, sans toucher la modale tactile
   const d = snap.draft;
   if (!d) { app.replaceChildren(el("div", { class: "panel" }, "Préparation du draft…")); return; }
 
