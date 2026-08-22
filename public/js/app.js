@@ -194,9 +194,12 @@ const DEFAULT_BLIND = {
   mode: "blind",
   maxPlayers: 4,
   timePerPick: 0,
-  poolSize: 45,       // nb total de cartes cachées proposées
+  name: "",           // nom du draft (affiché + nom du fichier .ydk)
+  packs: 15,          // nb de boosters
+  packSize: 9,        // cartes par booster
+  picksPerPack: 3,    // cartes à garder par booster (total draft = packs × picksPerPack)
   difficulty: "normal",
-  milPct: 12,         // % de cartes portant le tag [Millenium]
+  milPct: 12,         // % de cartes portant le tag [Millénium]
 };
 
 // Données chargées une fois (remplies au démarrage, réaffichées au prochain tick)
@@ -256,7 +259,7 @@ async function tick() {
       if (sig !== lastBlindSig) { lastBlindSig = sig; renderBlindDraft(snapshot); }
     } else renderDraft(snapshot);
   } else if (phase === "deckbuilding") {
-    if (state.phase !== "deckbuilding") renderDeckbuilder(snapshot.pool || []);
+    if (state.phase !== "deckbuilding") renderDeckbuilder(snapshot.pool || [], snapshot.lobby.config?.name || "");
     stopPolling(); // le deckbuilder est local à partir d'ici
   }
   state.phase = phase;
@@ -309,10 +312,12 @@ function renderHome() {
     } catch (e) { showError(e.message); }
   };
   // Blind Draft — solo (démarre direct) ou lobby multi (à partager).
+  const blindNameInput = el("input", { placeholder: "Nom du draft (ex : Mon draft rétro)" });
+  const blindConfig = () => ({ ...DEFAULT_BLIND, name: blindNameInput.value.trim() });
   const blindSolo = async () => {
     const name = getName() || "Solo";
     try {
-      const { code, playerId } = await api.createLobby(name, { ...DEFAULT_BLIND, maxPlayers: 1 });
+      const { code, playerId } = await api.createLobby(name, { ...blindConfig(), maxPlayers: 1 });
       setSession(code, playerId);
       await api.start(code, playerId);
       startPolling();
@@ -322,7 +327,7 @@ function renderHome() {
     const name = getName();
     if (!name) return showError("Entre un pseudo");
     try {
-      const { code, playerId } = await api.createLobby(name, { ...DEFAULT_BLIND });
+      const { code, playerId } = await api.createLobby(name, blindConfig());
       setSession(code, playerId);
       startPolling();
     } catch (e) { showError(e.message); }
@@ -347,10 +352,11 @@ function renderHome() {
       el("button", { class: "primary", onclick: renderNoahSetup }, "Entrer dans la matrice →")),
     el("div", { class: "panel" },
       el("h2", {}, "🕶️ Blind Draft"),
-      el("p", { class: "muted" }, "Drafte à l'aveugle : seules des étiquettes (type, rôle, mécanique…) te guident. Récupère une carte [Millénium] pour débloquer un pouvoir de révélation !"),
+      el("p", { class: "muted" }, "Drafte à l'aveugle : tu ouvres des boosters de cartes face cachée, guidé seulement par des étiquettes (type, rôle, mécanique…). Récupère une carte [Millénium] pour débloquer un pouvoir de révélation !"),
+      el("label", {}, "Nom du draft", blindNameInput),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: blindSolo }, "🎯 Jouer en solo"),
-        el("button", { onclick: blindCreate }, "👥 Créer un lobby"))),
+        el("button", { onclick: blindCreate }, "👥 Créer un lobby (réglages)"))),
     el("div", { class: "panel" },
       el("h2", {}, "📖 Boosters disponibles"),
       el("p", { class: "muted" }, "Explore le contenu de chaque extension officielle."),
@@ -891,11 +897,17 @@ function blindFields(cfg, isHost, update) {
     el("option", { value: "facile", selected: cfg.difficulty === "facile" }, "Facile (plus d'indices)"),
     el("option", { value: "normal", selected: (cfg.difficulty || "normal") === "normal" }, "Normal"),
     el("option", { value: "extreme", selected: cfg.difficulty === "extreme" }, "Extrême (indices rares)"));
+  const total = (cfg.packs ?? 15) * (cfg.picksPerPack ?? 3);
   return [
-    num("Nombre de cartes cachées (pool)", "poolSize", 2, 45),
+    el("label", {}, "Nom du draft",
+      el("input", { value: cfg.name || "", disabled: !isHost, placeholder: "ex : Mon draft rétro",
+        onchange: (e) => update({ name: e.target.value }) })),
+    num("Nombre de boosters", "packs", 1, 15, 60),
+    num("Cartes par booster", "packSize", 2, 9, 15),
+    num("Cartes à garder / booster", "picksPerPack", 1, 3, cfg.packSize ?? 9),
     el("label", {}, "Difficulté des indices", diff),
     num("% de cartes [Millénium]", "milPct", 0, 12, 100),
-    el("p", { class: "muted small" }, "Pool : Battle Packs + Staples (Magies/Pièges). Les joueurs draftent à tour de rôle des cartes face cachée, guidés uniquement par des étiquettes."),
+    el("p", { class: "muted small" }, `≈ ${total} cartes draftées au total. Pool : Battle Packs + Staples (Magies/Pièges). Chaque booster est tiré au hasard ; tu choisis à l'aveugle en te fiant aux étiquettes.`),
   ];
 }
 
@@ -993,20 +1005,20 @@ let blindFocus = null;         // slot en attente de confirmation de draft
 
 function renderBlindDraft(snap) {
   const b = snap.draft;
-  const players = snap.lobby.players;
-  const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
   const me = state.playerId;
-  const yourTurn = b.yourTurn;
+  const active = !b.done;
 
-  // le slot focalisé n'existe plus ? on l'oublie
-  if (blindFocus != null && !b.pool.some((s) => s.slot === blindFocus)) blindFocus = null;
-  if (!yourTurn) { blindFocus = null; blindMilMode = false; }
+  // le slot focalisé n'existe plus dans le booster courant ? on l'oublie
+  if (blindFocus != null && !b.pack.some((s) => s.slot === blindFocus)) blindFocus = null;
+  if (!active) { blindFocus = null; blindMilMode = false; }
 
-  const turnBanner = el("div", { class: "blind-turn " + (yourTurn ? "you" : "wait") },
-    yourTurn ? "🟢 À toi de jouer — choisis une carte à l'aveugle"
-             : `⏳ Tour de ${nameOf(b.currentPlayer)}…`);
+  const title = b.name ? `🕶️ ${b.name}` : "🕶️ Blind Draft";
+  const banner = active
+    ? el("div", { class: "blind-turn you" },
+        `Booster ${b.round}/${b.totalRounds} — garde encore `, el("strong", {}, String(b.picksLeft)), " carte(s)")
+    : el("div", { class: "blind-turn wait" }, "✅ Draft terminé — en attente des autres joueurs…");
 
-  const canMil = yourTurn && b.milCharges > 0 && b.poolLeft > 1;
+  const canMil = active && b.milCharges > 0 && b.pack.length > 1;
   const milBtn = el("button", { class: (blindMilMode ? "primary glow" : ""), disabled: !canMil,
     onclick: () => { blindMilMode = !blindMilMode; blindMilSel.clear(); blindFocus = null; rerenderBlind(); } },
     blindMilMode ? "✖ Annuler" : `🔮 Pouvoir Millénium (${b.milCharges})`);
@@ -1020,16 +1032,15 @@ function renderBlindDraft(snap) {
     : null;
 
   const hud = el("div", { class: "row spread blind-hud" },
-    el("div", {}, `Cartes restantes : `, el("strong", {}, String(b.poolLeft))),
+    el("div", {}, `Cartes du booster : `, el("strong", {}, String(b.pack.length))),
     el("div", { class: "row" }, milBtn, confirmMil,
       el("button", { onclick: () => { if (confirm("Quitter la partie Blind Draft ?")) goHome(); } }, "✕ Quitter")));
 
   const hint = blindMilMode
     ? el("p", { class: "ok small" }, `🏺 Sélectionne jusqu'à ${b.maxReveal} carte(s) à révéler, puis clique « Révéler ».`)
-    : el("p", { class: "muted small" }, "Les cartes sont face cachée : seules les étiquettes te guident. Une carte 🏺 Millénium débloque une révélation.");
+    : el("p", { class: "muted small" }, "Cartes face cachée : fie-toi aux étiquettes. Une carte 🏺 Millénium débloque une révélation.");
 
-  // barre de confirmation de draft (quand une carte est focalisée)
-  const focusBar = (blindFocus != null && yourTurn && !blindMilMode)
+  const focusBar = (blindFocus != null && active && !blindMilMode)
     ? el("div", { class: "blind-confirm" },
         el("span", {}, "Drafter cette carte ?"),
         el("button", { class: "primary", onclick: async () => {
@@ -1043,26 +1054,28 @@ function renderBlindDraft(snap) {
   const blindCard = (s) => {
     const selected = blindMilSel.has(s.slot);
     const focused = blindFocus === s.slot;
-    const node = el("div", {
+    return el("div", {
       class: "blind-card" + (s.revealed ? " revealed" : "") + (selected ? " sel" : "") + (focused ? " focus" : ""),
       onclick: () => {
+        if (!active) return;
         if (blindMilMode) {
           if (selected) blindMilSel.delete(s.slot);
           else if (blindMilSel.size < b.maxReveal) blindMilSel.add(s.slot);
           rerenderBlind();
-        } else if (yourTurn) {
+        } else {
           blindFocus = (blindFocus === s.slot ? null : s.slot);
           rerenderBlind();
-        } else showError("Ce n'est pas ton tour");
+        }
       },
     },
-      s.mil ? el("span", { class: "mil-badge", title: "Carte Millénium" }, "🏺") : null,
+      (s.mil && s.revealed) ? el("span", { class: "mil-badge", title: "Carte Millénium" }, "🏺") : null,
       s.revealed
         ? el("img", { class: "card-img", src: s.revealed.imgBig || s.revealed.img, alt: s.revealed.name, loading: "lazy" })
-        : el("div", { class: "blind-back" }, el("span", {}, "?")),
+        : (s.mil
+            ? el("div", { class: "blind-back mil", title: "Carte Millénium" }, milEyeNode())
+            : el("div", { class: "blind-back" }, el("span", {}, "?"))),
       el("div", { class: "blind-tags" },
         ...s.tags.map((t) => el("span", { class: "tag tag-" + t.cat, title: TAG_CAT[t.cat] || "" }, t.tag))));
-    return node;
   };
 
   const mine = el("div", { class: "panel" },
@@ -1073,9 +1086,9 @@ function renderBlindDraft(snap) {
 
   app.replaceChildren(
     el("div", { class: "panel" },
-      el("h2", {}, "🕶️ Blind Draft"),
-      turnBanner, hud, hint,
-      el("div", { class: "blind-grid" }, ...b.pool.map(blindCard))),
+      el("h2", {}, title),
+      banner, hud, hint,
+      el("div", { class: "blind-grid" }, ...b.pack.map(blindCard))),
     mine);
   if (focusBar) app.appendChild(focusBar);
 }
@@ -1086,11 +1099,34 @@ function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(s
 const TAG_CAT = { A: "Nature", B: "Sous-type", C: "Attribut", D: "Type/Race",
   E: "Stats", F: "Emplacement d'effet", G: "Mécanique", H: "Rôle", I: "Coût/Contrainte" };
 
+// Œil du Millénium (SVG doré) — grand, centré sur les cartes Millénium face cachée.
+const MIL_EYE_SVG = `<svg viewBox="0 0 120 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="#eab308" stroke="#6b4e00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M6 30 C40 6 84 10 112 24 C86 20 44 20 12 40 C8 37 6 34 6 30 Z"/>
+    <path d="M10 52 C40 24 88 30 110 46 C86 62 44 66 20 60 C13 58 10 55 10 52 Z"/>
+    <circle cx="58" cy="46" r="15" fill="#2a1e00" stroke="#6b4e00" stroke-width="2"/>
+    <circle cx="58" cy="46" r="6.5" fill="#000" stroke="none"/>
+    <path d="M40 62 C36 78 34 92 40 100 C44 104 50 102 50 96 C48 86 48 74 48 64 Z"/>
+    <path d="M74 60 C96 66 104 84 96 98 C90 108 74 106 72 94 C71 86 80 82 86 88 C89 91 87 96 83 95" fill="none"/>
+  </g>
+</svg>`;
+// Si public/img/millenium.png existe, on l'utilise ; sinon repli sur le SVG.
+// On teste une seule fois au démarrage (évite un 404 par carte Millénium).
+let milImgOk = false;
+(() => { const t = new Image(); t.onload = () => (milImgOk = true); t.src = "/img/millenium.png"; })();
+function milEyeNode() {
+  const wrap = el("div", { class: "mil-eye" });
+  if (milImgOk) wrap.appendChild(el("img", { class: "mil-eye-img", src: "/img/millenium.png", alt: "Millénium" }));
+  else wrap.innerHTML = MIL_EYE_SVG;
+  return wrap;
+}
+
 // ============================================================
 //  Écran : Deckbuilder (local)
 // ============================================================
-function renderDeckbuilder(pool) {
+function renderDeckbuilder(pool, deckName = "") {
   state.phase = "deckbuilding";
+  const ydkFile = (deckName.trim().replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "deck") + ".ydk";
   // instances stables : une entrée par carte obtenue
   const items = pool.map((card, i) => ({ key: card.id + "-" + i, card, zone: "pool" }));
   const move = (key, zone) => { const it = items.find((x) => x.key === key); if (it) { it.zone = zone; draw(); } };
@@ -1147,7 +1183,7 @@ function renderDeckbuilder(pool) {
                 main: z.main.map((i) => i.card.id),
                 extra: z.extra.map((i) => i.card.id),
                 side: z.side.map((i) => i.card.id),
-              }) }, "⬇️ Télécharger .ydk"),
+              }, ydkFile) }, "⬇️ Télécharger .ydk"),
             el("span", { class: "muted" }, "Astuce : maintiens le curseur sur une carte pour l'agrandir."))))
     );
   }

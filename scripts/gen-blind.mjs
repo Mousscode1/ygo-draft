@@ -131,7 +131,7 @@ function computeTags(c) {
   if (has("is destroyed")) add("Effet quand détruit", "F", 3);
   if (desc.includes("flip:")) add("Effet Flip", "F", 4);
   if (has("quick effect") || race === "Quick-Play" || race === "Counter") add("Effet rapide", "F", 3);
-  if (has("declares an attack", "attacks", "battle")) add("Réagit à l'attaque", "F", 3);
+  if (has("declares an attack", "attacks", "battle")) add("Effet au combat", "F", 3);
 
   // G. Mécanique
   if (has("destroy")) add("Destruction", "G", 3);
@@ -143,9 +143,9 @@ function computeTags(c) {
   if (has("from your deck to your hand", "add 1", "add a card")) add("Recherche", "G", 4);
   if (has("special summon")) add("Invocation Spéciale", "G", 3);
   if (has("tribute")) add("Sacrifice", "G", 3);
-  if (has("inflict") && has("damage")) add("Brûlure", "G", 3);
-  if (has("gain") && has("lp", "life points")) add("Soin", "G", 3);
-  if (has("send") && has("from your deck to the gy", "from the deck to the graveyard")) add("Mill", "G", 3);
+  if (has("inflict") && has("damage")) add("Inflige des dégâts", "G", 3);
+  if (has("gain") && has("lp", "life points")) add("Gain de Points de Vie", "G", 3);
+  if (has("send") && has("from your deck to the gy", "from the deck to the graveyard")) add("Envoie du Deck au Cimetière", "G", 3);
   if (has("cannot be destroyed", "unaffected", "cannot be targeted")) add("Protection", "G", 4);
   if (has("target")) add("Ciblage", "G", 2);
   if (has("your opponent cannot", "neither player can", "cannot special summon")) add("Restriction adverse", "G", 4);

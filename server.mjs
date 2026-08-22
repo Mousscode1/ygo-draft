@@ -17,6 +17,9 @@ try {
 } catch {
   console.warn("⚠️ data/blind-pool.json absent — lance `node scripts/gen-blind.mjs`");
 }
+// Fréquence globale de chaque tag (pondération inverse : les tags rares sortent plus).
+const BLIND_FREQ = new Map();
+for (const c of BLIND_POOL) for (const t of c.candidates) BLIND_FREQ.set(t.tag, (BLIND_FREQ.get(t.tag) || 0) + 1);
 
 // ============================================================
 //  Cache cartes (passcode -> carte, setName -> cartes du set)
@@ -261,106 +264,108 @@ function pickWeighted(arr, wfn) {
 }
 
 // Choisit les tags VISIBLES d'une carte (cf. BLIND-DRAFT-DESIGN.md §5).
+// Type/Attribut (monstres) et Nature/Sous-type (magies/pièges) sont TOUJOURS
+// affichés → on ne peut pas drafter une carte injouable dans son deck.
 function selectVisibleTags(cands, freq, cfg) {
   if (!cands.length) return [{ tag: "Carte mystère", cat: "A" }];
-  let k = Math.min(weightedChoice(cfg.kDist), cands.length);
-  const chosen = [], cats = new Set();
-  const sumR = () => chosen.reduce((s, x) => s + x.r, 0);
+  const isMonster = cands.some((c) => c.cat === "C" || c.cat === "D" || c.tag === "Monstre");
+  // tags imposés : C+D pour un monstre, sinon A+B pour magie/piège
+  const forcedCats = isMonster ? ["C", "D"] : ["A", "B"];
+  const forced = cands.filter((c) => forcedCats.includes(c.cat));
+  const rest = cands.filter((c) => !forced.includes(c));
+
+  const chosen = [...forced];
+  const cats = new Set(forced.map((c) => c.cat));
+  let k = Math.min(weightedChoice(cfg.kDist), rest.length); // tags additionnels
+  const sumR = () => chosen.reduce((s, x) => s + (x.r || 2), 0);
   const invFreq = (x) => 1 / (freq.get(x.tag) || 1);
   const sig = (cand) => chosen.some((c) => SIG_PAIRS.some(([a, b]) => (a === cand.tag && b === c.tag) || (b === cand.tag && a === c.tag)));
   const free = (c) => !chosen.includes(c) && !cats.has(c.cat) && !sig(c) && !(c.r === 5 && chosen.some((x) => x.r === 5));
 
-  const anchors = cands.filter((c) => "ABCDE".includes(c.cat));
-  if (anchors.length) { const a = pickWeighted(anchors, invFreq); chosen.push(a); cats.add(a.cat); }
-  if (k >= 2) {
-    const funcs = cands.filter((c) => "FGHI".includes(c.cat) && free(c));
+  // au moins un indice fonctionnel (mécanique/rôle/emplacement/coût)
+  if (k >= 1) {
+    const funcs = rest.filter((c) => "FGHI".includes(c.cat) && free(c));
     if (funcs.length) { const f = pickWeighted(funcs, invFreq); chosen.push(f); cats.add(f.cat); }
   }
-  while (chosen.length < k) {
-    const pool = cands.filter((c) => free(c) && sumR() + c.r <= cfg.tMax + 1);
+  while (chosen.length - forced.length < k) {
+    const pool = rest.filter((c) => free(c) && sumR() + c.r <= cfg.tMax + 3);
     if (!pool.length) break;
     const c = pickWeighted(pool, invFreq); chosen.push(c); cats.add(c.cat);
-  }
-  let g = 0;
-  while (sumR() < cfg.tMin && g++ < 10) {
-    const vag = chosen.reduce((a, b) => (a.r <= b.r ? a : b));
-    const repl = cands.filter((c) => !chosen.includes(c) && c.r > vag.r && !cats.has(c.cat) && !sig(c));
-    if (!repl.length) break;
-    const c = repl[Math.floor(Math.random() * repl.length)];
-    cats.delete(vag.cat); chosen.splice(chosen.indexOf(vag), 1); chosen.push(c); cats.add(c.cat);
-  }
-  g = 0;
-  while (sumR() > cfg.tMax && chosen.length > 1 && g++ < 10) {
-    const strong = chosen.reduce((a, b) => (a.r >= b.r ? a : b));
-    cats.delete(strong.cat); chosen.splice(chosen.indexOf(strong), 1);
-  }
-  if (chosen.length === 1 && chosen[0].r < 3) {
-    const info = cands.filter((c) => c.r >= 3);
-    if (info.length) chosen[0] = info[Math.floor(Math.random() * info.length)];
   }
   shuffle(chosen);
   return chosen.map((c) => ({ tag: c.tag, cat: c.cat }));
 }
 
+// Format « draft de base » : chaque joueur ouvre N boosters de M cartes (face
+// cachée, guidées par des tags) et en garde K par booster. Boosters générés
+// aléatoirement depuis le pool (Battle Packs + staples).
 class BlindDraft {
   constructor(config, playerIds) {
+    if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
     this.config = config;
-    this.order = [...playerIds];
-    this.turnIdx = 0;
     const cfg = BLIND_DIFF[config.difficulty] || BLIND_DIFF.normal;
     const pmil = Math.max(0, Math.min(1, (config.milPct ?? 12) / 100));
-    const size = Math.max(playerIds.length, Math.min(config.poolSize || 45, BLIND_POOL.length));
-    if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
-    const picked = shuffle([...BLIND_POOL]).slice(0, size);
-    const freq = new Map();
-    for (const c of picked) for (const t of c.candidates) freq.set(t.tag, (freq.get(t.tag) || 0) + 1);
-    this.pool = picked.map((c) => ({
-      id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
-      tags: selectVisibleTags(c.candidates, freq, cfg),
-      mil: Math.random() < pmil,
-    }));
-    shuffle(this.pool);
-    this.pool.forEach((s, i) => (s.slot = i));
-    this.seats = playerIds.map((id) => ({ id, pool: [], mil: 0, revealed: new Set() }));
+    this.packsN = Math.max(1, Math.min(config.packs || 15, 60));
+    this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
+    this.picksPerPack = Math.max(1, Math.min(config.picksPerPack || 3, this.packSize));
+    let slotId = 0;
+    const makePack = () =>
+      shuffle([...BLIND_POOL]).slice(0, this.packSize).map((c) => ({
+        slot: slotId++, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+        tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
+        mil: Math.random() < pmil,
+      }));
+    this.seats = playerIds.map((id) => {
+      const packs = Array.from({ length: this.packsN }, makePack);
+      return { id, packs, round: 0, hand: packs[0], picksLeft: this.picksPerPack, pool: [], mil: 0, revealed: new Set() };
+    });
   }
   seat(pid) { return this.seats.find((s) => s.id === pid); }
-  currentPid() { return this.order[this.turnIdx]; }
   pick(pid, slot) {
-    if (pid !== this.currentPid()) return false;
-    const i = this.pool.findIndex((s) => s.slot === slot);
-    if (i < 0) return false;
-    const [s] = this.pool.splice(i, 1);
     const seat = this.seat(pid);
+    if (!seat || !seat.hand) return false;
+    const ci = seat.hand.findIndex((s) => s.slot === slot);
+    if (ci < 0) return false;
+    const [s] = seat.hand.splice(ci, 1);
     seat.pool.push({ id: s.id, name: s.name, img: s.img, imgBig: s.imgBig, frameType: s.frameType });
     if (s.mil) seat.mil++;
-    this.turnIdx = (this.turnIdx + 1) % this.order.length;
+    seat.picksLeft--;
+    // booster terminé (quota atteint ou vide) → booster suivant
+    if (seat.picksLeft <= 0 || seat.hand.length === 0) {
+      seat.round++;
+      seat.revealed = new Set();
+      if (seat.round < this.packsN) { seat.hand = seat.packs[seat.round]; seat.picksLeft = this.picksPerPack; }
+      else seat.hand = null; // ce joueur a fini
+    }
     return true;
   }
   useMillenium(pid, slots) {
-    if (pid !== this.currentPid()) return false;
     const seat = this.seat(pid);
-    if (!seat || seat.mil <= 0) return false;
-    const max = Math.floor(this.pool.length / 2);
+    if (!seat || !seat.hand || seat.mil <= 0) return false;
+    const max = Math.floor(seat.hand.length / 2);
     let n = 0;
     for (const sl of slots || []) {
       if (n >= max) break;
-      if (this.pool.some((s) => s.slot === sl)) { seat.revealed.add(sl); n++; }
+      if (seat.hand.some((s) => s.slot === sl)) { seat.revealed.add(sl); n++; }
     }
     if (n > 0) seat.mil--;
     return true;
   }
-  isComplete() { return this.pool.length === 0; }
+  isComplete() { return this.seats.every((s) => !s.hand); }
   poolFor(pid) { return this.seat(pid)?.pool || []; }
   stateFor(pid) {
     const seat = this.seat(pid);
+    const hand = seat?.hand;
     return {
       mode: "blind",
-      yourTurn: this.currentPid() === pid,
-      currentPlayer: this.currentPid(),
-      poolLeft: this.pool.length,
+      name: this.config.name || "",
+      round: (seat?.round || 0) + 1,
+      totalRounds: this.packsN,
+      picksLeft: seat?.picksLeft || 0,
+      done: !hand,
       milCharges: seat?.mil || 0,
-      maxReveal: Math.floor(this.pool.length / 2),
-      pool: this.pool.map((s) => ({
+      maxReveal: hand ? Math.floor(hand.length / 2) : 0,
+      pack: (hand || []).map((s) => ({
         slot: s.slot, tags: s.tags, mil: s.mil,
         revealed: seat?.revealed.has(s.slot) ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
       })),
@@ -429,7 +434,12 @@ async function serveStatic(req, res) {
   if (!full.startsWith(ROOT)) return send(res, 403, { error: "forbidden" });
   try {
     const data = await readFile(full);
-    res.writeHead(200, { "Content-Type": MIME[extname(full)] || "application/octet-stream" });
+    res.writeHead(200, {
+      "Content-Type": MIME[extname(full)] || "application/octet-stream",
+      // no-cache : le navigateur doit revalider à chaque fois → il reprend
+      // toujours la dernière version après un déploiement (fini le vieux cache).
+      "Cache-Control": "no-cache",
+    });
     res.end(data);
   } catch {
     send(res, 404, { error: "not found" });
