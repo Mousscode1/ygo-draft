@@ -54,14 +54,36 @@ function computeTags(c) {
   const isTrap = type === "Trap Card";
   const atk = c.atk, def = c.def;
 
-  // L'effet mentionne-t-il un attribut / un type ? → on forcera l'affichage du
-  // tag correspondant (carte tribale/archétype, injouable sinon). Sinon aléatoire.
-  const ATTRS = ["light", "dark", "earth", "water", "fire", "wind", "divine"];
-  const RACES_L = ["dragon", "spellcaster", "warrior", "machine", "fiend", "zombie",
-    "beast-warrior", "winged beast", "beast", "aqua", "fish", "reptile", "insect", "plant",
-    "rock", "thunder", "pyro", "fairy", "dinosaur", "sea serpent", "psychic", "wyrm", "cyberse", "illusion"];
-  const refAttr = desc.includes("attribute") || ATTRS.some((a) => desc.includes(a + " monster"));
-  const refType = desc.includes("-type") || RACES_L.some((r) => desc.includes(r + " monster") || desc.includes(r + "-type"));
+  // Types/attributs MENTIONNÉS dans l'effet → tags forcés (même sur un piège/magie
+  // qui parle de « Zombie »). Le type/attribut PROPRE d'un monstre reste, lui,
+  // aléatoire s'il n'est pas mentionné.
+  const ATTR_FR = { light: "LUMIÈRE", dark: "TÉNÈBRES", water: "EAU", fire: "FEU", earth: "TERRE", wind: "VENT", divine: "DIVIN" };
+  // ordre : composés d'abord (pour ne pas que "beast" masque "beast-warrior")
+  const RACE_FR = {
+    "beast-warrior": "Bête-Guerrier", "winged beast": "Bête-Ailée", "sea serpent": "Serpent-de-Mer",
+    dragon: "Dragon", spellcaster: "Magicien", warrior: "Guerrier", machine: "Machine", fiend: "Démon",
+    zombie: "Zombie", beast: "Bête", aqua: "Aqua", fish: "Poisson", reptile: "Reptile", insect: "Insecte",
+    plant: "Plante", rock: "Roche", thunder: "Tonnerre", pyro: "Pyro", fairy: "Elfe", dinosaur: "Dinosaure",
+    psychic: "Psychique", wyrm: "Wyrm", cyberse: "Cyberse", illusion: "Illusion",
+  };
+  // Les monstres Normaux n'ont pas d'effet (juste du texte d'ambiance) → on ne
+  // scanne leur texte ni pour les types ni pour les attributs.
+  const hasEffect = !(isMonster && frame === "normal");
+  const mentionedRaces = [];
+  const mentionedAttrs = [];
+  if (hasEffect) {
+    let scan = " " + desc + " ";
+    for (const key of Object.keys(RACE_FR)) {
+      const pat = key.replace(/[\s-]+/g, "[ -]");
+      if (new RegExp("\\b" + pat + "\\b", "i").test(scan)) {
+        mentionedRaces.push(RACE_FR[key]);
+        scan = scan.replace(new RegExp(pat, "gi"), " "); // évite les sous-correspondances
+      }
+    }
+    for (const [en, fr] of Object.entries(ATTR_FR)) {
+      if (new RegExp("\\b" + en + "\\b[ -]?(monster|attribute)", "i").test(desc)) mentionedAttrs.push(fr);
+    }
+  }
 
   // A. Nature
   if (isMonster) add("Monstre", "A", 1);
@@ -92,23 +114,16 @@ function computeTags(c) {
     if (/Toon/.test(type)) add("Toon", "B", 3);
   }
 
-  // C. Attribut (forcé si l'effet mentionne un attribut)
-  if (isMonster && c.attribute) {
-    const A = { LIGHT: "LUMIÈRE", DARK: "TÉNÈBRES", WATER: "EAU", FIRE: "FEU", EARTH: "TERRE", WIND: "VENT", DIVINE: "DIVIN" };
-    if (A[c.attribute]) add(A[c.attribute], "C", 2, refAttr);
-  }
+  // C. Attribut — propre au monstre (aléatoire) + tout attribut mentionné (forcé)
+  if (isMonster && c.attribute && ATTR_FR[c.attribute.toLowerCase()]) add(ATTR_FR[c.attribute.toLowerCase()], "C", 2);
+  for (const fr of mentionedAttrs) add(fr, "C", 2, true);
 
-  // D. Type/Race
-  if (isMonster && race) {
-    const R = { Dragon: "Dragon", Spellcaster: "Magicien", Warrior: "Guerrier", Machine: "Machine",
-      Fiend: "Démon", Zombie: "Zombie", Beast: "Bête", "Beast-Warrior": "Bête-Guerrier",
-      "Winged Beast": "Bête-Ailée", Aqua: "Aqua", Fish: "Poisson", Reptile: "Reptile", Insect: "Insecte",
-      Plant: "Plante", Rock: "Roche", Thunder: "Tonnerre", Pyro: "Pyro", Fairy: "Elfe",
-      Dinosaur: "Dinosaure", "Sea Serpent": "Serpent-de-Mer", Psychic: "Psychique", Wyrm: "Wyrm",
-      Cyberse: "Cyberse", Illusion: "Illusion" };
-    const rare = ["Wyrm", "Cyberse", "Psychic", "Illusion", "Sea Serpent"];
-    if (R[race]) add(R[race], "D", rare.includes(race) ? 3 : 2, refType);
+  // D. Type/Race — propre au monstre (aléatoire) + tout type mentionné (forcé)
+  if (isMonster && race && RACE_FR[race.toLowerCase()]) {
+    const rare = ["wyrm", "cyberse", "psychic", "illusion", "sea serpent"];
+    add(RACE_FR[race.toLowerCase()], "D", rare.includes(race.toLowerCase()) ? 3 : 2);
   }
+  for (const fr of mentionedRaces) add(fr, "D", 2, true);
 
   // E. Stats
   const mainDeckMon = isMonster && !["fusion", "synchro", "xyz", "link"].includes(frame);

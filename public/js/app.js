@@ -1,5 +1,5 @@
-import { api } from "./api.js";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js";
+import { api } from "./api.js?v=8";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=8";
 
 // ============================================================
 //  Helpers DOM
