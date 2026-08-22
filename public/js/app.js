@@ -153,8 +153,9 @@ if (!coarse) {
     if (e.target.closest(".card-img")) hidePreview();
   });
   // Un clic (pick, action deckbuilder…) re-rend la vue et retire la carte survolée
-  // → on masque l'aperçu dès le mousedown, avant que le mouseout ne puisse manquer.
-  document.addEventListener("mousedown", hidePreview);
+  // → on masque l'aperçu FLOTTANT dès le mousedown (jamais la modale verrouillée,
+  //   sinon le bouton « Drafter » d'une carte révélée serait retiré avant le clic).
+  document.addEventListener("mousedown", hideHoverPreview);
 } else {
   // Tactile : zoom aussi pour les cartes non-jouables (deckbuilder, réserve) rendues en .card-img brut.
   document.addEventListener("click", (e) => {
