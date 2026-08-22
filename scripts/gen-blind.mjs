@@ -1,0 +1,197 @@
+// Génère data/blind-pool.json : le pool SECRET du mode Blind Draft.
+// Pour chaque carte : id, name, img, imgBig, frameType + `candidates` (tous les
+// tags applicables avec catégorie et score de révélation r). Le choix des tags
+// VISIBLES et l'attribution [Millenium] se font côté serveur au lancement d'une
+// partie (pour respecter les réglages du créateur : difficulté, % Millénium).
+//
+// ⚠️ Ce fichier n'est PAS dans public/ : le client ne doit jamais voir les
+// réponses (id/nom/image) tant qu'une carte n'est pas draftée.
+//
+// Lance : node scripts/gen-blind.mjs   (voir aussi `npm run gen`)
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const CUBES = join(ROOT, "public", "cubes");
+const OUT_DIR = join(ROOT, "data");
+const API = "https://db.ygoprodeck.com/api/v7";
+
+// Sources du pool Blind Draft : Battle Packs + staples Magies/Pièges.
+const SOURCE_CUBES = [
+  "battle-pack-1", "battle-pack-2", "battle-pack-3",
+  "staples-spells", "staples-traps",
+];
+
+async function cubeIds(id) {
+  try {
+    const j = JSON.parse(await readFile(join(CUBES, `${id}.json`), "utf8"));
+    return j.ids || [];
+  } catch { console.log(`  ⚠️ cube introuvable: ${id} (lance d'abord gen-cubes)`); return []; }
+}
+
+async function fetchCards(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const res = await fetch(`${API}/cardinfo.php?id=${chunk.join(",")}`);
+    if (res.ok) { const j = await res.json(); out.push(...(j.data || [])); }
+  }
+  return out;
+}
+
+// ── Calcul des tags candidats (cf. BLIND-DRAFT-DESIGN.md) ──
+function computeTags(c) {
+  const t = [];
+  const add = (tag, cat, r) => t.push({ tag, cat, r });
+  const type = c.type || "";
+  const frame = (c.frameType || "").toLowerCase();
+  const race = c.race || "";
+  const desc = (c.desc || "").toLowerCase();
+  const has = (...ks) => ks.some((k) => desc.includes(k));
+  const isMonster = !/Spell|Trap/.test(type);
+  const isSpell = type === "Spell Card";
+  const isTrap = type === "Trap Card";
+  const atk = c.atk, def = c.def;
+
+  // A. Nature
+  if (isMonster) add("Monstre", "A", 1);
+  if (isSpell) add("Magie", "A", 1);
+  if (isTrap) add("Piège", "A", 1);
+
+  // B. Sous-type
+  if (isSpell) {
+    const m = { Normal: "Magie Normale", Continuous: "Magie Continue", Equip: "Magie d'Équipement",
+      Field: "Magie de Terrain", "Quick-Play": "Magie Jeu-Rapide", Ritual: "Magie Rituelle" };
+    if (m[race]) add(m[race], "B", 2);
+  }
+  if (isTrap) {
+    if (race === "Counter") add("Piège-Contre", "B", 3);
+    else if (race === "Continuous") add("Piège Continu", "B", 2);
+    else add("Piège Normal", "B", 2);
+  }
+  if (isMonster) {
+    if (frame === "normal") add("Vanilla", "B", 2);
+    if (frame === "ritual") add("Rituel", "B", 3);
+    if (["fusion", "synchro", "xyz", "link"].includes(frame)) add("Extra Deck", "B", 3);
+    if (frame.includes("pendulum")) add("Pendule", "B", 3);
+    if (/Tuner/.test(type)) add("Tuner", "B", 3);
+    if (/Flip/.test(type)) add("Flip", "B", 3);
+    if (/Spirit/.test(type)) add("Spirit", "B", 3);
+    if (/Union/.test(type)) add("Union", "B", 3);
+    if (/Gemini/.test(type)) add("Gemini", "B", 3);
+    if (/Toon/.test(type)) add("Toon", "B", 3);
+  }
+
+  // C. Attribut
+  if (isMonster && c.attribute) {
+    const A = { LIGHT: "LUMIÈRE", DARK: "TÉNÈBRES", WATER: "EAU", FIRE: "FEU", EARTH: "TERRE", WIND: "VENT", DIVINE: "DIVIN" };
+    if (A[c.attribute]) add(A[c.attribute], "C", 2);
+  }
+
+  // D. Type/Race
+  if (isMonster && race) {
+    const R = { Dragon: "Dragon", Spellcaster: "Magicien", Warrior: "Guerrier", Machine: "Machine",
+      Fiend: "Démon", Zombie: "Zombie", Beast: "Bête", "Beast-Warrior": "Bête-Guerrier",
+      "Winged Beast": "Bête-Ailée", Aqua: "Aqua", Fish: "Poisson", Reptile: "Reptile", Insect: "Insecte",
+      Plant: "Plante", Rock: "Roche", Thunder: "Tonnerre", Pyro: "Pyro", Fairy: "Elfe",
+      Dinosaur: "Dinosaure", "Sea Serpent": "Serpent-de-Mer", Psychic: "Psychique", Wyrm: "Wyrm",
+      Cyberse: "Cyberse", Illusion: "Illusion" };
+    const rare = ["Wyrm", "Cyberse", "Psychic", "Illusion", "Sea Serpent"];
+    if (R[race]) add(R[race], "D", rare.includes(race) ? 3 : 2);
+  }
+
+  // E. Stats
+  const mainDeckMon = isMonster && !["fusion", "synchro", "xyz", "link"].includes(frame);
+  if (mainDeckMon && c.level) {
+    const lvl = +c.level;
+    if (lvl <= 2) add("Bas Niveau", "E", 2);
+    else if (lvl <= 4) add("Niveau moyen", "E", 2);
+    else if (lvl <= 6) add("Haut Niveau", "E", 2);
+    else add("Boss", "E", 3);
+  }
+  if (isMonster && atk != null) {
+    if (atk === 0) add("Sans attaque", "E", 3);
+    else if (atk < 1000) add("Frêle", "E", 2);
+    else if (atk < 1900) add("ATK modérée", "E", 2);
+    else if (atk < 2500) add("Gros bras", "E", 3);
+    else add("Colosse", "E", 3);
+  }
+  if (isMonster && def != null) {
+    if (def === 0) add("Sans défense", "E", 2);
+    else if (def >= 2000) add("Mur", "E", 2);
+  }
+  if (isMonster && atk != null && def != null && atk === def && atk > 0) add("Stats équilibrées", "E", 2);
+
+  // F. Emplacement / déclencheur d'effet
+  if (has("from your hand", "in your hand")) add("Agit depuis la main", "F", 3);
+  if (has("in the gy", "from the gy", "in the graveyard", "from the graveyard")) add("Effet au Cimetière", "F", 3);
+  if (has("is sent to the gy", "sent from the field to the gy", "is sent to the graveyard")) add("Effet quand envoyé au Cimetière", "F", 3);
+  if (has("is summoned", "is normal summoned", "is special summoned")) add("Effet à l'invocation", "F", 3);
+  if (has("is destroyed")) add("Effet quand détruit", "F", 3);
+  if (desc.includes("flip:")) add("Effet Flip", "F", 4);
+  if (has("quick effect") || race === "Quick-Play" || race === "Counter") add("Effet rapide", "F", 3);
+  if (has("declares an attack", "attacks", "battle")) add("Réagit à l'attaque", "F", 3);
+
+  // G. Mécanique
+  if (has("destroy")) add("Destruction", "G", 3);
+  if (has("negate")) add("Négation", "G", 4);
+  if (has("banish")) add("Bannissement", "G", 3);
+  if (has("return", "to the hand")) add("Renvoi en main", "G", 3);
+  if (has("take control", "gain control")) add("Vol de contrôle", "G", 4);
+  if (has("draw")) add("Pioche", "G", 3);
+  if (has("from your deck to your hand", "add 1", "add a card")) add("Recherche", "G", 4);
+  if (has("special summon")) add("Invocation Spéciale", "G", 3);
+  if (has("tribute")) add("Sacrifice", "G", 3);
+  if (has("inflict") && has("damage")) add("Brûlure", "G", 3);
+  if (has("gain") && has("lp", "life points")) add("Soin", "G", 3);
+  if (has("send") && has("from your deck to the gy", "from the deck to the graveyard")) add("Mill", "G", 3);
+  if (has("cannot be destroyed", "unaffected", "cannot be targeted")) add("Protection", "G", 4);
+  if (has("target")) add("Ciblage", "G", 2);
+  if (has("your opponent cannot", "neither player can", "cannot special summon")) add("Restriction adverse", "G", 4);
+
+  // H. Rôle stratégique (dérivé)
+  const set = new Set(t.map((x) => x.tag));
+  const hasT = (x) => set.has(x);
+  if (hasT("Destruction") || hasT("Bannissement") || hasT("Renvoi en main")) add("Removal", "H", 4);
+  if (hasT("Négation")) add("Négateur", "H", 5);
+  if (hasT("Pioche") || hasT("Recherche")) add("Moteur d'avantage", "H", 4);
+  if (hasT("Invocation Spéciale")) add("Extender / Combo", "H", 4);
+  if (hasT("Agit depuis la main") && hasT("Effet rapide")) add("Hand Trap", "H", 5);
+  if (hasT("Restriction adverse") && race === "Continuous") add("Floodgate", "H", 5);
+  if (isMonster && atk >= 1900 && frame === "normal") add("Beater / Aggro", "H", 3);
+
+  // I. Coût / Contrainte
+  if (has("pay") && has("lp", "life points", "half your")) add("Coût en LP", "I", 3);
+  if (has("discard")) add("Coût de défausse", "I", 3);
+  if (has("tribute")) add("Coût de Tribut", "I", 3);
+  if (has("destroy this card", "during the end phase")) add("Auto-destruction", "I", 3);
+  if (has("once per turn")) add("Une fois par tour", "I", 2);
+  if (has("cannot special summon except", "you cannot")) add("Restriction d'invocation", "I", 3);
+  if (has("only if you control", "while you control")) add("Condition de terrain", "I", 3);
+
+  // dédoublonnage (garder r max par tag)
+  const byTag = new Map();
+  for (const x of t) { const e = byTag.get(x.tag); if (!e || x.r > e.r) byTag.set(x.tag, x); }
+  return [...byTag.values()];
+}
+
+// ── Assemblage ──
+const ids = new Set();
+for (const id of SOURCE_CUBES) (await cubeIds(id)).forEach((x) => ids.add(x));
+console.log(`Pool source : ${ids.size} cartes uniques (${SOURCE_CUBES.join(", ")})`);
+
+const cards = await fetchCards([...ids]);
+const pool = cards.map((c) => ({
+  id: c.id,
+  name: c.name,
+  img: c.card_images?.[0]?.image_url_small || c.card_images?.[0]?.image_url,
+  imgBig: c.card_images?.[0]?.image_url,
+  frameType: c.frameType,
+  candidates: computeTags(c),
+}));
+
+await mkdir(OUT_DIR, { recursive: true });
+await writeFile(join(OUT_DIR, "blind-pool.json"), JSON.stringify(pool));
+const avg = (pool.reduce((a, c) => a + c.candidates.length, 0) / pool.length).toFixed(1);
+console.log(`✅ data/blind-pool.json → ${pool.length} cartes (moy. ${avg} tags candidats/carte)`);

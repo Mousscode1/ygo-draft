@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "gen": "node scripts/gen-cubes.mjs && node scripts/gen-boosters.mjs"
+    "gen": "node scripts/gen-cubes.mjs && node scripts/gen-boosters.mjs && node scripts/gen-blind.mjs"
   }
 }

@@ -22,11 +22,16 @@ export function buildYdk(deck, author = "YGO Draft") {
 }
 
 export function downloadYdk(deck, filename = "deck.ydk") {
-  const blob = new Blob([buildYdk(deck)], { type: "text/plain" });
+  // application/octet-stream : évite que le navigateur (surtout mobile) ne rajoute
+  // « .txt » à l'extension .ydk non reconnue.
+  const blob = new Blob([buildYdk(deck)], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  a.rel = "noopener";
+  document.body.appendChild(a); // certains navigateurs exigent l'ancre dans le DOM
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // révocation différée (mobile)
 }

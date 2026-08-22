@@ -190,6 +190,15 @@ const DEFAULT_CONFIG = {
   boosters: [{ set: "Legend of Blue Eyes White Dragon", count: 3 }],
 };
 
+const DEFAULT_BLIND = {
+  mode: "blind",
+  maxPlayers: 4,
+  timePerPick: 0,
+  poolSize: 45,       // nb total de cartes cachées proposées
+  difficulty: "normal",
+  milPct: 12,         // % de cartes portant le tag [Millenium]
+};
+
 // Données chargées une fois (remplies au démarrage, réaffichées au prochain tick)
 let presetCubes = [];
 let allSets = [];
@@ -240,13 +249,19 @@ async function tick() {
     // Évite de re-rendre (et de voler le focus) si rien n'a changé.
     const sig = JSON.stringify(snapshot.lobby);
     if (sig !== lastLobbySig) { lastLobbySig = sig; renderLobby(snapshot); }
-  } else if (phase === "drafting") renderDraft(snapshot);
-  else if (phase === "deckbuilding") {
+  } else if (phase === "drafting") {
+    if (snapshot.draft?.mode === "blind") {
+      // Re-render uniquement si l'état a changé (évite d'interrompre une sélection locale).
+      const sig = JSON.stringify(snapshot.draft) + JSON.stringify(snapshot.lobby.players);
+      if (sig !== lastBlindSig) { lastBlindSig = sig; renderBlindDraft(snapshot); }
+    } else renderDraft(snapshot);
+  } else if (phase === "deckbuilding") {
     if (state.phase !== "deckbuilding") renderDeckbuilder(snapshot.pool || []);
     stopPolling(); // le deckbuilder est local à partir d'ici
   }
   state.phase = phase;
 }
+let lastBlindSig = null;
 
 // ============================================================
 //  Écran : Accueil
@@ -293,6 +308,25 @@ function renderHome() {
       startPolling();
     } catch (e) { showError(e.message); }
   };
+  // Blind Draft — solo (démarre direct) ou lobby multi (à partager).
+  const blindSolo = async () => {
+    const name = getName() || "Solo";
+    try {
+      const { code, playerId } = await api.createLobby(name, { ...DEFAULT_BLIND, maxPlayers: 1 });
+      setSession(code, playerId);
+      await api.start(code, playerId);
+      startPolling();
+    } catch (e) { showError(e.message); }
+  };
+  const blindCreate = async () => {
+    const name = getName();
+    if (!name) return showError("Entre un pseudo");
+    try {
+      const { code, playerId } = await api.createLobby(name, { ...DEFAULT_BLIND });
+      setSession(code, playerId);
+      startPolling();
+    } catch (e) { showError(e.message); }
+  };
 
   app.replaceChildren(
     el("div", { class: "panel" },
@@ -311,6 +345,12 @@ function renderHome() {
       el("h2", {}, "⚡ Mode Matrix (mur de cartes défilant)"),
       el("p", { class: "muted" }, "Solo : une grille de cartes défile, extrais-les au clic pour bâtir ton deck."),
       el("button", { class: "primary", onclick: renderNoahSetup }, "Entrer dans la matrice →")),
+    el("div", { class: "panel" },
+      el("h2", {}, "🕶️ Blind Draft"),
+      el("p", { class: "muted" }, "Drafte à l'aveugle : seules des étiquettes (type, rôle, mécanique…) te guident. Récupère une carte [Millénium] pour débloquer un pouvoir de révélation !"),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: blindSolo }, "🎯 Jouer en solo"),
+        el("button", { onclick: blindCreate }, "👥 Créer un lobby"))),
     el("div", { class: "panel" },
       el("h2", {}, "📖 Boosters disponibles"),
       el("p", { class: "muted" }, "Explore le contenu de chaque extension officielle."),
@@ -841,6 +881,24 @@ function boosterFields(cfg, isHost, update) {
   ];
 }
 
+// --- Champs de configuration : mode Blind Draft ---
+function blindFields(cfg, isHost, update) {
+  const num = (label, key, min, def, max) =>
+    el("label", {}, label,
+      el("input", { type: "number", min, max, value: cfg[key] ?? def, disabled: !isHost,
+        onchange: (e) => update({ [key]: +e.target.value }) }));
+  const diff = el("select", { disabled: !isHost, onchange: (e) => update({ difficulty: e.target.value }) },
+    el("option", { value: "facile", selected: cfg.difficulty === "facile" }, "Facile (plus d'indices)"),
+    el("option", { value: "normal", selected: (cfg.difficulty || "normal") === "normal" }, "Normal"),
+    el("option", { value: "extreme", selected: cfg.difficulty === "extreme" }, "Extrême (indices rares)"));
+  return [
+    num("Nombre de cartes cachées (pool)", "poolSize", 2, 45),
+    el("label", {}, "Difficulté des indices", diff),
+    num("% de cartes [Millénium]", "milPct", 0, 12, 100),
+    el("p", { class: "muted small" }, "Pool : Battle Packs + Staples (Magies/Pièges). Les joueurs draftent à tour de rôle des cartes face cachée, guidés uniquement par des étiquettes."),
+  ];
+}
+
 // ============================================================
 //  Écran : Lobby
 // ============================================================
@@ -859,8 +917,8 @@ function renderLobby(snap) {
       el("input", { type: "number", min, value: cfg[key] ?? def, disabled: !isHost,
         onchange: (e) => update({ [key]: +e.target.value }) }));
 
-  const modeFields = cfg.mode === "cube"
-    ? cubeFields(cfg, isHost, update)
+  const modeFields = cfg.mode === "cube" ? cubeFields(cfg, isHost, update)
+    : cfg.mode === "blind" ? blindFields(cfg, isHost, update)
     : boosterFields(cfg, isHost, update);
 
   app.replaceChildren(
@@ -882,7 +940,8 @@ function renderLobby(snap) {
           el("label", {}, "Mode",
             el("select", { disabled: !isHost, onchange: (e) => update({ mode: e.target.value }) },
               el("option", { value: "cube", selected: cfg.mode === "cube" }, "Cube Draft"),
-              el("option", { value: "booster", selected: cfg.mode === "booster" }, "Booster / Sealed (sets officiels)"))),
+              el("option", { value: "booster", selected: cfg.mode === "booster" }, "Booster / Sealed (sets officiels)"),
+              el("option", { value: "blind", selected: cfg.mode === "blind" }, "🕶️ Blind Draft"))),
           num("Joueurs max", "maxPlayers", 2, 4),
           num("Temps par pick (s, 0 = illimité)", "timePerPick", 0, 45),
           ...modeFields
@@ -924,6 +983,108 @@ function renderDraft(snap) {
       el("div", { class: "mini-grid" }, ...d.pool.map((c) => cardEl(c))))
   );
 }
+
+// ============================================================
+//  Écran : Blind Draft
+// ============================================================
+let blindMilMode = false;      // mode sélection du pouvoir Millénium
+let blindMilSel = new Set();   // slots choisis pour la révélation
+let blindFocus = null;         // slot en attente de confirmation de draft
+
+function renderBlindDraft(snap) {
+  const b = snap.draft;
+  const players = snap.lobby.players;
+  const nameOf = (id) => players.find((p) => p.id === id)?.name || "?";
+  const me = state.playerId;
+  const yourTurn = b.yourTurn;
+
+  // le slot focalisé n'existe plus ? on l'oublie
+  if (blindFocus != null && !b.pool.some((s) => s.slot === blindFocus)) blindFocus = null;
+  if (!yourTurn) { blindFocus = null; blindMilMode = false; }
+
+  const turnBanner = el("div", { class: "blind-turn " + (yourTurn ? "you" : "wait") },
+    yourTurn ? "🟢 À toi de jouer — choisis une carte à l'aveugle"
+             : `⏳ Tour de ${nameOf(b.currentPlayer)}…`);
+
+  const canMil = yourTurn && b.milCharges > 0 && b.poolLeft > 1;
+  const milBtn = el("button", { class: (blindMilMode ? "primary glow" : ""), disabled: !canMil,
+    onclick: () => { blindMilMode = !blindMilMode; blindMilSel.clear(); blindFocus = null; rerenderBlind(); } },
+    blindMilMode ? "✖ Annuler" : `🔮 Pouvoir Millénium (${b.milCharges})`);
+  const confirmMil = blindMilMode
+    ? el("button", { class: "primary", disabled: blindMilSel.size === 0,
+        onclick: async () => {
+          const slots = [...blindMilSel]; blindMilMode = false; blindMilSel.clear();
+          await api.blindMillenium(state.code, me, slots).catch((e) => showError(e.message));
+          lastBlindSig = null; tick();
+        } }, `Révéler ${blindMilSel.size}/${b.maxReveal}`)
+    : null;
+
+  const hud = el("div", { class: "row spread blind-hud" },
+    el("div", {}, `Cartes restantes : `, el("strong", {}, String(b.poolLeft))),
+    el("div", { class: "row" }, milBtn, confirmMil,
+      el("button", { onclick: () => { if (confirm("Quitter la partie Blind Draft ?")) goHome(); } }, "✕ Quitter")));
+
+  const hint = blindMilMode
+    ? el("p", { class: "ok small" }, `🏺 Sélectionne jusqu'à ${b.maxReveal} carte(s) à révéler, puis clique « Révéler ».`)
+    : el("p", { class: "muted small" }, "Les cartes sont face cachée : seules les étiquettes te guident. Une carte 🏺 Millénium débloque une révélation.");
+
+  // barre de confirmation de draft (quand une carte est focalisée)
+  const focusBar = (blindFocus != null && yourTurn && !blindMilMode)
+    ? el("div", { class: "blind-confirm" },
+        el("span", {}, "Drafter cette carte ?"),
+        el("button", { class: "primary", onclick: async () => {
+          const slot = blindFocus; blindFocus = null;
+          await api.blindPick(state.code, me, slot).catch((e) => showError(e.message));
+          lastBlindSig = null; tick();
+        } }, "✅ Drafter"),
+        el("button", { onclick: () => { blindFocus = null; rerenderBlind(); } }, "Annuler"))
+    : null;
+
+  const blindCard = (s) => {
+    const selected = blindMilSel.has(s.slot);
+    const focused = blindFocus === s.slot;
+    const node = el("div", {
+      class: "blind-card" + (s.revealed ? " revealed" : "") + (selected ? " sel" : "") + (focused ? " focus" : ""),
+      onclick: () => {
+        if (blindMilMode) {
+          if (selected) blindMilSel.delete(s.slot);
+          else if (blindMilSel.size < b.maxReveal) blindMilSel.add(s.slot);
+          rerenderBlind();
+        } else if (yourTurn) {
+          blindFocus = (blindFocus === s.slot ? null : s.slot);
+          rerenderBlind();
+        } else showError("Ce n'est pas ton tour");
+      },
+    },
+      s.mil ? el("span", { class: "mil-badge", title: "Carte Millénium" }, "🏺") : null,
+      s.revealed
+        ? el("img", { class: "card-img", src: s.revealed.imgBig || s.revealed.img, alt: s.revealed.name, loading: "lazy" })
+        : el("div", { class: "blind-back" }, el("span", {}, "?")),
+      el("div", { class: "blind-tags" },
+        ...s.tags.map((t) => el("span", { class: "tag tag-" + t.cat, title: TAG_CAT[t.cat] || "" }, t.tag))));
+    return node;
+  };
+
+  const mine = el("div", { class: "panel" },
+    el("h3", {}, `Ma réserve (${b.myPool.length})`),
+    b.myPool.length
+      ? el("div", { class: "mini-grid" }, ...b.myPool.map((c) => cardEl(c)))
+      : el("div", { class: "empty" }, "Aucune carte draftée pour l'instant."));
+
+  app.replaceChildren(
+    el("div", { class: "panel" },
+      el("h2", {}, "🕶️ Blind Draft"),
+      turnBanner, hud, hint,
+      el("div", { class: "blind-grid" }, ...b.pool.map(blindCard))),
+    mine);
+  if (focusBar) app.appendChild(focusBar);
+}
+// re-render local sans attendre le prochain tick
+function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(snapshot); }
+
+// libellés de catégories de tags (pour l'infobulle)
+const TAG_CAT = { A: "Nature", B: "Sous-type", C: "Attribut", D: "Type/Race",
+  E: "Stats", F: "Emplacement d'effet", G: "Mécanique", H: "Rôle", I: "Coût/Contrainte" };
 
 // ============================================================
 //  Écran : Deckbuilder (local)
@@ -1000,6 +1161,8 @@ function goHome() {
   stopNoah();
   stopPolling();
   lastLobbySig = null;
+  lastBlindSig = null;
+  blindMilMode = false; blindMilSel.clear(); blindFocus = null;
   history.replaceState(null, "", location.pathname);
   renderHome();
 }

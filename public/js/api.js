@@ -17,6 +17,9 @@ export const api = {
   setReady: (code, playerId, ready) => post("/api/lobby/ready", { code, playerId, ready }),
   start: (code, playerId) => post("/api/lobby/start", { code, playerId }),
   pick: (code, playerId, cardId) => post("/api/draft/pick", { code, playerId, cardId }),
+  // Blind Draft
+  blindPick: (code, playerId, slot) => post("/api/blind/pick", { code, playerId, slot }),
+  blindMillenium: (code, playerId, slots) => post("/api/blind/millenium", { code, playerId, slots }),
   state: (code, playerId) => post("/api/state", { code, playerId }),
   // Liste de tous les sets officiels (cache navigateur)
   sets: async () => {

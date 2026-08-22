@@ -6,8 +6,17 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PORT = process.env.PORT || 3001;
-const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "public");
+const BASE = fileURLToPath(new URL(".", import.meta.url));
+const ROOT = join(BASE, "public");
 const API = "https://db.ygoprodeck.com/api/v7";
+
+// Pool secret du mode Blind Draft (chargé une fois au démarrage, hors public/).
+let BLIND_POOL = [];
+try {
+  BLIND_POOL = JSON.parse(await readFile(join(BASE, "data", "blind-pool.json"), "utf8"));
+} catch {
+  console.warn("⚠️ data/blind-pool.json absent — lance `node scripts/gen-blind.mjs`");
+}
 
 // ============================================================
 //  Cache cartes (passcode -> carte, setName -> cartes du set)
@@ -209,6 +218,8 @@ class Draft {
     );
   }
 
+  poolFor(pid) { const i = this.idx(pid); return this.seats[i]?.pool || []; }
+
   stateFor(pid) {
     const i = this.idx(pid);
     const seat = this.seats[i];
@@ -219,6 +230,141 @@ class Draft {
       pickNumber: this.pickNumber,
       waiting: !seat?.hand,
       timeLeft: dl ? Math.max(0, Math.ceil((dl - Date.now()) / 1000)) : null,
+    };
+  }
+}
+
+// ============================================================
+//  Moteur Blind Draft (pool commun, pick à tour de rôle, tags-indices)
+// ============================================================
+const BLIND_DIFF = {
+  facile:  { tMin: 6, tMax: 9, kDist: [[1, .05], [2, .35], [3, .60]] },
+  normal:  { tMin: 4, tMax: 7, kDist: [[1, .20], [2, .50], [3, .30]] },
+  extreme: { tMin: 2, tMax: 4, kDist: [[1, .55], [2, .35], [3, .10]] },
+};
+const SIG_PAIRS = [
+  ["Négateur", "Piège-Contre"], ["Négateur", "Coût en LP"],
+  ["Hand Trap", "Agit depuis la main"], ["Floodgate", "Restriction adverse"],
+  ["Removal", "Destruction"], ["Boss", "Colosse"],
+];
+function weightedChoice(pairs) {
+  const tot = pairs.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * tot;
+  for (const [v, w] of pairs) if ((r -= w) <= 0) return v;
+  return pairs[pairs.length - 1][0];
+}
+function pickWeighted(arr, wfn) {
+  const tot = arr.reduce((s, x) => s + wfn(x), 0);
+  let r = Math.random() * tot;
+  for (const x of arr) if ((r -= wfn(x)) <= 0) return x;
+  return arr[arr.length - 1];
+}
+
+// Choisit les tags VISIBLES d'une carte (cf. BLIND-DRAFT-DESIGN.md §5).
+function selectVisibleTags(cands, freq, cfg) {
+  if (!cands.length) return [{ tag: "Carte mystère", cat: "A" }];
+  let k = Math.min(weightedChoice(cfg.kDist), cands.length);
+  const chosen = [], cats = new Set();
+  const sumR = () => chosen.reduce((s, x) => s + x.r, 0);
+  const invFreq = (x) => 1 / (freq.get(x.tag) || 1);
+  const sig = (cand) => chosen.some((c) => SIG_PAIRS.some(([a, b]) => (a === cand.tag && b === c.tag) || (b === cand.tag && a === c.tag)));
+  const free = (c) => !chosen.includes(c) && !cats.has(c.cat) && !sig(c) && !(c.r === 5 && chosen.some((x) => x.r === 5));
+
+  const anchors = cands.filter((c) => "ABCDE".includes(c.cat));
+  if (anchors.length) { const a = pickWeighted(anchors, invFreq); chosen.push(a); cats.add(a.cat); }
+  if (k >= 2) {
+    const funcs = cands.filter((c) => "FGHI".includes(c.cat) && free(c));
+    if (funcs.length) { const f = pickWeighted(funcs, invFreq); chosen.push(f); cats.add(f.cat); }
+  }
+  while (chosen.length < k) {
+    const pool = cands.filter((c) => free(c) && sumR() + c.r <= cfg.tMax + 1);
+    if (!pool.length) break;
+    const c = pickWeighted(pool, invFreq); chosen.push(c); cats.add(c.cat);
+  }
+  let g = 0;
+  while (sumR() < cfg.tMin && g++ < 10) {
+    const vag = chosen.reduce((a, b) => (a.r <= b.r ? a : b));
+    const repl = cands.filter((c) => !chosen.includes(c) && c.r > vag.r && !cats.has(c.cat) && !sig(c));
+    if (!repl.length) break;
+    const c = repl[Math.floor(Math.random() * repl.length)];
+    cats.delete(vag.cat); chosen.splice(chosen.indexOf(vag), 1); chosen.push(c); cats.add(c.cat);
+  }
+  g = 0;
+  while (sumR() > cfg.tMax && chosen.length > 1 && g++ < 10) {
+    const strong = chosen.reduce((a, b) => (a.r >= b.r ? a : b));
+    cats.delete(strong.cat); chosen.splice(chosen.indexOf(strong), 1);
+  }
+  if (chosen.length === 1 && chosen[0].r < 3) {
+    const info = cands.filter((c) => c.r >= 3);
+    if (info.length) chosen[0] = info[Math.floor(Math.random() * info.length)];
+  }
+  shuffle(chosen);
+  return chosen.map((c) => ({ tag: c.tag, cat: c.cat }));
+}
+
+class BlindDraft {
+  constructor(config, playerIds) {
+    this.config = config;
+    this.order = [...playerIds];
+    this.turnIdx = 0;
+    const cfg = BLIND_DIFF[config.difficulty] || BLIND_DIFF.normal;
+    const pmil = Math.max(0, Math.min(1, (config.milPct ?? 12) / 100));
+    const size = Math.max(playerIds.length, Math.min(config.poolSize || 45, BLIND_POOL.length));
+    if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
+    const picked = shuffle([...BLIND_POOL]).slice(0, size);
+    const freq = new Map();
+    for (const c of picked) for (const t of c.candidates) freq.set(t.tag, (freq.get(t.tag) || 0) + 1);
+    this.pool = picked.map((c) => ({
+      id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+      tags: selectVisibleTags(c.candidates, freq, cfg),
+      mil: Math.random() < pmil,
+    }));
+    shuffle(this.pool);
+    this.pool.forEach((s, i) => (s.slot = i));
+    this.seats = playerIds.map((id) => ({ id, pool: [], mil: 0, revealed: new Set() }));
+  }
+  seat(pid) { return this.seats.find((s) => s.id === pid); }
+  currentPid() { return this.order[this.turnIdx]; }
+  pick(pid, slot) {
+    if (pid !== this.currentPid()) return false;
+    const i = this.pool.findIndex((s) => s.slot === slot);
+    if (i < 0) return false;
+    const [s] = this.pool.splice(i, 1);
+    const seat = this.seat(pid);
+    seat.pool.push({ id: s.id, name: s.name, img: s.img, imgBig: s.imgBig, frameType: s.frameType });
+    if (s.mil) seat.mil++;
+    this.turnIdx = (this.turnIdx + 1) % this.order.length;
+    return true;
+  }
+  useMillenium(pid, slots) {
+    if (pid !== this.currentPid()) return false;
+    const seat = this.seat(pid);
+    if (!seat || seat.mil <= 0) return false;
+    const max = Math.floor(this.pool.length / 2);
+    let n = 0;
+    for (const sl of slots || []) {
+      if (n >= max) break;
+      if (this.pool.some((s) => s.slot === sl)) { seat.revealed.add(sl); n++; }
+    }
+    if (n > 0) seat.mil--;
+    return true;
+  }
+  isComplete() { return this.pool.length === 0; }
+  poolFor(pid) { return this.seat(pid)?.pool || []; }
+  stateFor(pid) {
+    const seat = this.seat(pid);
+    return {
+      mode: "blind",
+      yourTurn: this.currentPid() === pid,
+      currentPlayer: this.currentPid(),
+      poolLeft: this.pool.length,
+      milCharges: seat?.mil || 0,
+      maxReveal: Math.floor(this.pool.length / 2),
+      pool: this.pool.map((s) => ({
+        slot: s.slot, tags: s.tags, mil: s.mil,
+        revealed: seat?.revealed.has(s.slot) ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
+      })),
+      myPool: seat?.pool || [],
     };
   }
 }
@@ -248,7 +394,7 @@ function publicLobby(l) {
 setInterval(() => {
   for (const l of lobbies.values()) {
     if (l.phase === "drafting" && l.draft) {
-      l.draft.tick();
+      if (l.draft.tick) l.draft.tick(); // le Blind Draft n'a pas de timer
       if (l.draft.isComplete()) l.phase = "deckbuilding";
     }
   }
@@ -358,7 +504,9 @@ const server = createServer(async (req, res) => {
       if (path === "/api/lobby/start") {
         if (!me.isHost) return send(res, 403, { error: "Seul l'hôte peut lancer" });
         if (l.players.length < 1) return send(res, 400, { error: "Aucun joueur" });
-        l.draft = await Draft.create(l.config, l.players.map((p) => p.id));
+        l.draft = l.config.mode === "blind"
+          ? new BlindDraft(l.config, l.players.map((p) => p.id))
+          : await Draft.create(l.config, l.players.map((p) => p.id));
         l.phase = "drafting";
         return send(res, 200, { ok: true });
       }
@@ -369,10 +517,22 @@ const server = createServer(async (req, res) => {
         }
         return send(res, 200, { ok: true });
       }
+      // --- Blind Draft ---
+      if (path === "/api/blind/pick") {
+        if (l.draft && l.config.mode === "blind") {
+          l.draft.pick(body.playerId, body.slot);
+          if (l.draft.isComplete()) l.phase = "deckbuilding";
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/millenium") {
+        if (l.draft && l.config.mode === "blind") l.draft.useMillenium(body.playerId, body.slots);
+        return send(res, 200, { ok: true });
+      }
       if (path === "/api/state") {
         const out = { lobby: publicLobby(l) };
         if (l.phase === "drafting" && l.draft) out.draft = l.draft.stateFor(body.playerId);
-        if (l.phase === "deckbuilding" && l.draft) out.pool = l.draft.stateFor(body.playerId).pool;
+        if (l.phase === "deckbuilding" && l.draft) out.pool = l.draft.poolFor(body.playerId);
         return send(res, 200, out);
       }
       return send(res, 404, { error: "route inconnue" });
