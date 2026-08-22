@@ -312,27 +312,6 @@ function renderHome() {
       startPolling();
     } catch (e) { showError(e.message); }
   };
-  // Blind Draft — solo (démarre direct) ou lobby multi (à partager).
-  const blindNameInput = el("input", { placeholder: "Nom du draft (ex : Mon draft rétro)" });
-  const blindConfig = () => ({ ...DEFAULT_BLIND, name: blindNameInput.value.trim() });
-  const blindSolo = async () => {
-    const name = getName() || "Solo";
-    try {
-      const { code, playerId } = await api.createLobby(name, { ...blindConfig(), maxPlayers: 1 });
-      setSession(code, playerId);
-      await api.start(code, playerId);
-      startPolling();
-    } catch (e) { showError(e.message); }
-  };
-  const blindCreate = async () => {
-    const name = getName();
-    if (!name) return showError("Entre un pseudo");
-    try {
-      const { code, playerId } = await api.createLobby(name, blindConfig());
-      setSession(code, playerId);
-      startPolling();
-    } catch (e) { showError(e.message); }
-  };
 
   app.replaceChildren(
     el("div", { class: "panel" },
@@ -353,11 +332,8 @@ function renderHome() {
       el("button", { class: "primary", onclick: renderNoahSetup }, "Entrer dans la matrice →")),
     el("div", { class: "panel" },
       el("h2", {}, "🕶️ Blind Draft"),
-      el("p", { class: "muted" }, "Drafte à l'aveugle : tu ouvres des boosters de cartes face cachée, guidé seulement par des étiquettes (type, rôle, mécanique…). Récupère une carte [Millénium] pour débloquer un pouvoir de révélation !"),
-      el("label", {}, "Nom du draft", blindNameInput),
-      el("div", { class: "row" },
-        el("button", { class: "primary", onclick: blindSolo }, "🎯 Jouer en solo"),
-        el("button", { onclick: blindCreate }, "👥 Créer un lobby (réglages)"))),
+      el("p", { class: "muted" }, "Drafte à l'aveugle : tu ouvres des boosters de cartes face cachée, guidé seulement par des étiquettes (type, rôle, mécanique…). Certaines cartes portent un pouvoir Millénium (👁️ Œil, 🪄 Baguette, 🧩 Puzzle) !"),
+      el("button", { class: "primary", onclick: () => renderBlindSetup(getName()) }, "⚙️ Configurer & jouer →")),
     el("div", { class: "panel" },
       el("h2", {}, "📖 Boosters disponibles"),
       el("p", { class: "muted" }, "Explore le contenu de chaque extension officielle."),
@@ -999,6 +975,64 @@ function renderDraft(snap) {
 }
 
 // ============================================================
+//  Écran : Réglages Blind Draft (solo ou lobby)
+// ============================================================
+function renderBlindSetup(prefillName = "") {
+  state.phase = "blind-setup";
+  const pseudo = el("input", { value: prefillName || localStorage.getItem("name") || "", placeholder: "Pseudo" });
+  const nameI = el("input", { value: "", placeholder: "Nom du draft (ex : Mon draft rétro)" });
+  const numF = (label, def, min, max) => {
+    const i = el("input", { type: "number", value: def, min, max });
+    return { label: el("label", {}, label, i), get: () => Math.max(min, Math.min(max, +i.value || 0)) };
+  };
+  const packs = numF("Boosters / joueur", 5, 1, 30);
+  const size = numF("Cartes par booster", 9, 2, 15);
+  const diff = el("select", {},
+    el("option", { value: "facile" }, "Facile (plus d'indices)"),
+    el("option", { value: "normal", selected: "" }, "Normal"),
+    el("option", { value: "extreme" }, "Extrême (indices rares)"));
+  const eye = numF("% 👁️ Œil — révèle la moitié du booster", 12, 0, 100);
+  const rod = numF("% 🪄 Baguette — vole une carte adverse", 8, 0, 100);
+  const puz = numF("% 🧩 Puzzle — bloque une carte", 8, 0, 100);
+  const build = () => ({
+    mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
+    packs: packs.get(), packSize: size.get(), difficulty: diff.value,
+    milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
+  });
+  const savePseudo = () => { const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n); return n; };
+  const solo = async () => {
+    const n = savePseudo() || "Solo";
+    try {
+      const { code, playerId } = await api.createLobby(n, { ...build(), maxPlayers: 1 });
+      setSession(code, playerId); await api.start(code, playerId); startPolling();
+    } catch (e) { showError(e.message); }
+  };
+  const lobby = async () => {
+    const n = savePseudo(); if (!n) return showError("Entre un pseudo");
+    try {
+      const { code, playerId } = await api.createLobby(n, build());
+      setSession(code, playerId); startPolling();
+    } catch (e) { showError(e.message); }
+  };
+  app.replaceChildren(
+    el("div", { class: "panel" },
+      el("div", { class: "row spread" },
+        el("h2", {}, "🕶️ Blind Draft — réglages"),
+        el("button", { onclick: goHome }, "← Retour")),
+      el("label", {}, "Pseudo", pseudo),
+      el("label", {}, "Nom du draft", nameI),
+      packs.label, size.label,
+      el("label", {}, "Difficulté des indices", diff),
+      el("h3", {}, "Taux des pouvoirs Millénium"),
+      el("p", { class: "muted small" }, "Pourcentage de cartes portant chaque pouvoir (0 = désactivé)."),
+      eye.label, rod.label, puz.label,
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: solo }, "🎯 Jouer en solo"),
+        el("button", { onclick: lobby }, "👥 Créer un lobby (multi)")),
+      el("p", { class: "muted small" }, "En multi, la Baguette et le Puzzle ciblent les adversaires.")));
+}
+
+// ============================================================
 //  Écran : Blind Draft
 // ============================================================
 let blindMode = null;          // null | "eye" | "puzzle" | "rod"
@@ -1177,14 +1211,21 @@ const MIL_PUZZLE_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000
 const BONUS_SVG = { eye: MIL_EYE_SVG, rod: MIL_ROD_SVG, puzzle: MIL_PUZZLE_SVG };
 const BONUS_FILE = { eye: "millenium", rod: "rod", puzzle: "puzzle" };
 const BONUS_LABEL = { eye: "👁️ Œil du Millénium", rod: "🪄 Baguette du Millénium", puzzle: "🧩 Puzzle du Millénium" };
-// On teste une fois si le PNG de chaque bonus existe ; sinon repli SVG (évite les 404 répétés).
-const bonusImgOk = { eye: false, rod: false, puzzle: false };
-for (const k of Object.keys(BONUS_FILE)) {
-  const t = new Image(); t.onload = () => (bonusImgOk[k] = true); t.src = `/img/${BONUS_FILE[k]}.png`;
+// Cherche public/img/<nom>.{png,jpg,jpeg,webp} ; utilise la 1re image trouvée,
+// sinon repli sur le SVG doré. Test en cascade → 404 minimaux.
+const bonusImgSrc = { eye: null, rod: null, puzzle: null };
+function probeBonus(k, exts) {
+  if (!exts.length) return;
+  const url = `/img/${BONUS_FILE[k]}.${exts[0]}`;
+  const t = new Image();
+  t.onload = () => { bonusImgSrc[k] = url; };
+  t.onerror = () => probeBonus(k, exts.slice(1));
+  t.src = url;
 }
+for (const k of Object.keys(BONUS_FILE)) probeBonus(k, ["png", "jpg", "jpeg", "webp"]);
 function bonusNode(bonus) {
   const wrap = el("div", { class: "mil-eye", title: BONUS_LABEL[bonus] || "" });
-  if (bonusImgOk[bonus]) wrap.appendChild(el("img", { class: "mil-eye-img", src: `/img/${BONUS_FILE[bonus]}.png`, alt: bonus }));
+  if (bonusImgSrc[bonus]) wrap.appendChild(el("img", { class: "mil-eye-img", src: bonusImgSrc[bonus], alt: bonus }));
   else wrap.innerHTML = BONUS_SVG[bonus] || MIL_EYE_SVG;
   return wrap;
 }
