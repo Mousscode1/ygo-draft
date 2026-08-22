@@ -43,7 +43,7 @@ async function fetchCards(ids) {
 // ── Calcul des tags candidats (cf. BLIND-DRAFT-DESIGN.md) ──
 function computeTags(c) {
   const t = [];
-  const add = (tag, cat, r) => t.push({ tag, cat, r });
+  const add = (tag, cat, r, force = false) => t.push(force ? { tag, cat, r, force: true } : { tag, cat, r });
   const type = c.type || "";
   const frame = (c.frameType || "").toLowerCase();
   const race = c.race || "";
@@ -53,6 +53,15 @@ function computeTags(c) {
   const isSpell = type === "Spell Card";
   const isTrap = type === "Trap Card";
   const atk = c.atk, def = c.def;
+
+  // L'effet mentionne-t-il un attribut / un type ? → on forcera l'affichage du
+  // tag correspondant (carte tribale/archétype, injouable sinon). Sinon aléatoire.
+  const ATTRS = ["light", "dark", "earth", "water", "fire", "wind", "divine"];
+  const RACES_L = ["dragon", "spellcaster", "warrior", "machine", "fiend", "zombie",
+    "beast-warrior", "winged beast", "beast", "aqua", "fish", "reptile", "insect", "plant",
+    "rock", "thunder", "pyro", "fairy", "dinosaur", "sea serpent", "psychic", "wyrm", "cyberse", "illusion"];
+  const refAttr = desc.includes("attribute") || ATTRS.some((a) => desc.includes(a + " monster"));
+  const refType = desc.includes("-type") || RACES_L.some((r) => desc.includes(r + " monster") || desc.includes(r + "-type"));
 
   // A. Nature
   if (isMonster) add("Monstre", "A", 1);
@@ -83,10 +92,10 @@ function computeTags(c) {
     if (/Toon/.test(type)) add("Toon", "B", 3);
   }
 
-  // C. Attribut
+  // C. Attribut (forcé si l'effet mentionne un attribut)
   if (isMonster && c.attribute) {
     const A = { LIGHT: "LUMIÈRE", DARK: "TÉNÈBRES", WATER: "EAU", FIRE: "FEU", EARTH: "TERRE", WIND: "VENT", DIVINE: "DIVIN" };
-    if (A[c.attribute]) add(A[c.attribute], "C", 2);
+    if (A[c.attribute]) add(A[c.attribute], "C", 2, refAttr);
   }
 
   // D. Type/Race
@@ -98,7 +107,7 @@ function computeTags(c) {
       Dinosaur: "Dinosaure", "Sea Serpent": "Serpent-de-Mer", Psychic: "Psychique", Wyrm: "Wyrm",
       Cyberse: "Cyberse", Illusion: "Illusion" };
     const rare = ["Wyrm", "Cyberse", "Psychic", "Illusion", "Sea Serpent"];
-    if (R[race]) add(R[race], "D", rare.includes(race) ? 3 : 2);
+    if (R[race]) add(R[race], "D", rare.includes(race) ? 3 : 2, refType);
   }
 
   // E. Stats
@@ -170,10 +179,14 @@ function computeTags(c) {
   if (has("cannot special summon except", "you cannot")) add("Restriction d'invocation", "I", 3);
   if (has("only if you control", "while you control")) add("Condition de terrain", "I", 3);
 
-  // dédoublonnage (garder r max par tag)
+  // dédoublonnage (garder r max par tag, conserver le flag force)
   const byTag = new Map();
-  for (const x of t) { const e = byTag.get(x.tag); if (!e || x.r > e.r) byTag.set(x.tag, x); }
-  return [...byTag.values()];
+  for (const x of t) {
+    const e = byTag.get(x.tag);
+    if (!e || x.r > e.r) byTag.set(x.tag, { ...x, force: x.force || e?.force });
+    else if (x.force && !e.force) e.force = true;
+  }
+  return [...byTag.values()].map((x) => (x.force ? x : { tag: x.tag, cat: x.cat, r: x.r }));
 }
 
 // ── Assemblage ──

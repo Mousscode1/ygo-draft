@@ -195,9 +195,8 @@ const DEFAULT_BLIND = {
   maxPlayers: 4,
   timePerPick: 0,
   name: "",           // nom du draft (affiché + nom du fichier .ydk)
-  packs: 15,          // nb de boosters
-  packSize: 9,        // cartes par booster
-  picksPerPack: 3,    // cartes à garder par booster (total draft = packs × picksPerPack)
+  packs: 5,           // nb de boosters ouverts par joueur
+  packSize: 9,        // cartes par booster (total draft = packs × packSize)
   difficulty: "normal",
   milPct: 12,         // % de cartes portant le tag [Millénium]
 };
@@ -897,17 +896,16 @@ function blindFields(cfg, isHost, update) {
     el("option", { value: "facile", selected: cfg.difficulty === "facile" }, "Facile (plus d'indices)"),
     el("option", { value: "normal", selected: (cfg.difficulty || "normal") === "normal" }, "Normal"),
     el("option", { value: "extreme", selected: cfg.difficulty === "extreme" }, "Extrême (indices rares)"));
-  const total = (cfg.packs ?? 15) * (cfg.picksPerPack ?? 3);
+  const total = (cfg.packs ?? 5) * (cfg.packSize ?? 9);
   return [
     el("label", {}, "Nom du draft",
       el("input", { value: cfg.name || "", disabled: !isHost, placeholder: "ex : Mon draft rétro",
         onchange: (e) => update({ name: e.target.value }) })),
-    num("Nombre de boosters", "packs", 1, 15, 60),
+    num("Boosters / joueur", "packs", 1, 5, 30),
     num("Cartes par booster", "packSize", 2, 9, 15),
-    num("Cartes à garder / booster", "picksPerPack", 1, 3, cfg.packSize ?? 9),
     el("label", {}, "Difficulté des indices", diff),
     num("% de cartes [Millénium]", "milPct", 0, 12, 100),
-    el("p", { class: "muted small" }, `≈ ${total} cartes draftées au total. Pool : Battle Packs + Staples (Magies/Pièges). Chaque booster est tiré au hasard ; tu choisis à l'aveugle en te fiant aux étiquettes.`),
+    el("p", { class: "muted small" }, `≈ ${total} cartes draftées / joueur. Pool : Battle Packs + Staples (Magies/Pièges). Draft tournant : tu prends 1 carte, le booster passe au voisin, tu reçois le sien, etc.`),
   ];
 }
 
@@ -1006,7 +1004,7 @@ let blindFocus = null;         // slot en attente de confirmation de draft
 function renderBlindDraft(snap) {
   const b = snap.draft;
   const me = state.playerId;
-  const active = !b.done;
+  const active = !b.waiting;
 
   // le slot focalisé n'existe plus dans le booster courant ? on l'oublie
   if (blindFocus != null && !b.pack.some((s) => s.slot === blindFocus)) blindFocus = null;
@@ -1015,8 +1013,8 @@ function renderBlindDraft(snap) {
   const title = b.name ? `🕶️ ${b.name}` : "🕶️ Blind Draft";
   const banner = active
     ? el("div", { class: "blind-turn you" },
-        `Booster ${b.round}/${b.totalRounds} — garde encore `, el("strong", {}, String(b.picksLeft)), " carte(s)")
-    : el("div", { class: "blind-turn wait" }, "✅ Draft terminé — en attente des autres joueurs…");
+        `Booster ${b.round}/${b.totalRounds} · Pick ${b.pickNumber} — prends 1 carte`)
+    : el("div", { class: "blind-turn wait" }, "⏳ En attente du paquet du voisin…");
 
   const canMil = active && b.milCharges > 0 && b.pack.length > 1;
   const milBtn = el("button", { class: (blindMilMode ? "primary glow" : ""), disabled: !canMil,

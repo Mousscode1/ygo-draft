@@ -264,50 +264,57 @@ function pickWeighted(arr, wfn) {
 }
 
 // Choisit les tags VISIBLES d'une carte (cf. BLIND-DRAFT-DESIGN.md §5).
-// Type/Attribut (monstres) et Nature/Sous-type (magies/pièges) sont TOUJOURS
-// affichés → on ne peut pas drafter une carte injouable dans son deck.
+// Les tags `force` (Type/Attribut mentionné dans l'effet) sont TOUJOURS affichés
+// — sinon Type/Attribut apparaissent aléatoirement comme les autres indices.
 function selectVisibleTags(cands, freq, cfg) {
   if (!cands.length) return [{ tag: "Carte mystère", cat: "A" }];
-  const isMonster = cands.some((c) => c.cat === "C" || c.cat === "D" || c.tag === "Monstre");
-  // tags imposés : C+D pour un monstre, sinon A+B pour magie/piège
-  const forcedCats = isMonster ? ["C", "D"] : ["A", "B"];
-  const forced = cands.filter((c) => forcedCats.includes(c.cat));
-  const rest = cands.filter((c) => !forced.includes(c));
+  const forced = cands.filter((c) => c.force);
+  const rest = cands.filter((c) => !c.force);
 
   const chosen = [...forced];
   const cats = new Set(forced.map((c) => c.cat));
-  let k = Math.min(weightedChoice(cfg.kDist), rest.length); // tags additionnels
-  const sumR = () => chosen.reduce((s, x) => s + (x.r || 2), 0);
   const invFreq = (x) => 1 / (freq.get(x.tag) || 1);
   const sig = (cand) => chosen.some((c) => SIG_PAIRS.some(([a, b]) => (a === cand.tag && b === c.tag) || (b === cand.tag && a === c.tag)));
   const free = (c) => !chosen.includes(c) && !cats.has(c.cat) && !sig(c) && !(c.r === 5 && chosen.some((x) => x.r === 5));
+  const push = (c) => { chosen.push(c); cats.add(c.cat); };
 
-  // au moins un indice fonctionnel (mécanique/rôle/emplacement/coût)
-  if (k >= 1) {
-    const funcs = rest.filter((c) => "FGHI".includes(c.cat) && free(c));
-    if (funcs.length) { const f = pickWeighted(funcs, invFreq); chosen.push(f); cats.add(f.cat); }
+  // nombre total de tags visé (les forcés comptent dedans)
+  let target = forced.length + weightedChoice(cfg.kDist);
+  target = Math.max(target, forced.length ? forced.length + 1 : 2);
+  target = Math.min(target, cands.length);
+
+  // ancre d'identité (A–E) si rien n'est déjà imposé
+  if (!chosen.some((c) => "ABCDE".includes(c.cat))) {
+    const a = rest.filter((c) => "ABCDE".includes(c.cat) && free(c));
+    if (a.length) push(pickWeighted(a, invFreq));
   }
-  while (chosen.length - forced.length < k) {
-    const pool = rest.filter((c) => free(c) && sumR() + c.r <= cfg.tMax + 3);
+  // un indice fonctionnel (mécanique/rôle/emplacement/coût)
+  if (chosen.length < target) {
+    const funcs = rest.filter((c) => "FGHI".includes(c.cat) && free(c));
+    if (funcs.length) push(pickWeighted(funcs, invFreq));
+  }
+  // remplissage
+  while (chosen.length < target) {
+    const pool = rest.filter(free);
     if (!pool.length) break;
-    const c = pickWeighted(pool, invFreq); chosen.push(c); cats.add(c.cat);
+    push(pickWeighted(pool, invFreq));
   }
   shuffle(chosen);
   return chosen.map((c) => ({ tag: c.tag, cat: c.cat }));
 }
 
-// Format « draft de base » : chaque joueur ouvre N boosters de M cartes (face
-// cachée, guidées par des tags) et en garde K par booster. Boosters générés
-// aléatoirement depuis le pool (Battle Packs + staples).
+// Vrai draft tournant (« wheel ») : on prend 1 carte, le reste du booster passe
+// au voisin, on reçoit le sien, etc. jusqu'à épuisement des boosters. Boosters
+// générés aléatoirement depuis le pool (Battle Packs + staples), face cachée.
 class BlindDraft {
   constructor(config, playerIds) {
     if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
     this.config = config;
+    const n = playerIds.length;
     const cfg = BLIND_DIFF[config.difficulty] || BLIND_DIFF.normal;
     const pmil = Math.max(0, Math.min(1, (config.milPct ?? 12) / 100));
-    this.packsN = Math.max(1, Math.min(config.packs || 15, 60));
+    this.packsN = Math.max(1, Math.min(config.packs || 5, 30));
     this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
-    this.picksPerPack = Math.max(1, Math.min(config.picksPerPack || 3, this.packSize));
     let slotId = 0;
     const makePack = () =>
       shuffle([...BLIND_POOL]).slice(0, this.packSize).map((c) => ({
@@ -315,32 +322,58 @@ class BlindDraft {
         tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
         mil: Math.random() < pmil,
       }));
-    this.seats = playerIds.map((id) => {
-      const packs = Array.from({ length: this.packsN }, makePack);
-      return { id, packs, round: 0, hand: packs[0], picksLeft: this.picksPerPack, pool: [], mil: 0, revealed: new Set() };
-    });
+    // packsBySeat[seat][round] = booster ouvert par ce joueur à ce tour
+    this.packsBySeat = Array.from({ length: n }, () => Array.from({ length: this.packsN }, makePack));
+    this.totalRounds = this.packsN;
+    this.round = 0;
+    this.pickNumber = 1;
+    this.seats = playerIds.map((id, i) => ({ id, pool: [], hand: this.packsBySeat[i][0], mil: 0, revealed: new Set() }));
+    this.pending = playerIds.map(() => null);
   }
-  seat(pid) { return this.seats.find((s) => s.id === pid); }
+  idx(pid) { return this.seats.findIndex((s) => s.id === pid); }
+  // sens de rotation alterné à chaque booster (comme un vrai draft)
+  neighbor(i) { const n = this.seats.length; return this.round % 2 === 0 ? (i + 1) % n : (i - 1 + n) % n; }
   pick(pid, slot) {
-    const seat = this.seat(pid);
-    if (!seat || !seat.hand) return false;
-    const ci = seat.hand.findIndex((s) => s.slot === slot);
+    const i = this.idx(pid);
+    if (i < 0 || !this.seats[i].hand) return false;
+    const hand = this.seats[i].hand;
+    const ci = hand.findIndex((s) => s.slot === slot);
     if (ci < 0) return false;
-    const [s] = seat.hand.splice(ci, 1);
-    seat.pool.push({ id: s.id, name: s.name, img: s.img, imgBig: s.imgBig, frameType: s.frameType });
-    if (s.mil) seat.mil++;
-    seat.picksLeft--;
-    // booster terminé (quota atteint ou vide) → booster suivant
-    if (seat.picksLeft <= 0 || seat.hand.length === 0) {
-      seat.round++;
-      seat.revealed = new Set();
-      if (seat.round < this.packsN) { seat.hand = seat.packs[seat.round]; seat.picksLeft = this.picksPerPack; }
-      else seat.hand = null; // ce joueur a fini
-    }
+    const [s] = hand.splice(ci, 1);
+    this.seats[i].pool.push({ id: s.id, name: s.name, img: s.img, imgBig: s.imgBig, frameType: s.frameType });
+    if (s.mil) this.seats[i].mil++;
+    const rest = hand;
+    this.seats[i].hand = null;
+    this.seats[i].revealed = new Set();
+    this.pending[this.neighbor(i)] = rest.length ? rest : null; // le booster passe au voisin
+    this.advance();
     return true;
   }
+  advance() {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (let s = 0; s < this.seats.length; s++) {
+        if (this.seats[s].hand === null && this.pending[s] !== null) {
+          this.seats[s].hand = this.pending[s];
+          this.pending[s] = null;
+          this.seats[s].revealed = new Set();
+          moved = true;
+        }
+      }
+    }
+    const handsEmpty = this.seats.every((s) => !s.hand || !s.hand.length);
+    const pendingEmpty = this.pending.every((p) => p === null);
+    if (handsEmpty && pendingEmpty && this.round + 1 < this.totalRounds) {
+      this.round++;
+      for (let s = 0; s < this.seats.length; s++) this.seats[s].hand = this.packsBySeat[s][this.round];
+      this.pickNumber = 1;
+    } else if (this.seats.every((s) => s.hand !== null)) {
+      this.pickNumber++;
+    }
+  }
   useMillenium(pid, slots) {
-    const seat = this.seat(pid);
+    const seat = this.seats[this.idx(pid)];
     if (!seat || !seat.hand || seat.mil <= 0) return false;
     const max = Math.floor(seat.hand.length / 2);
     let n = 0;
@@ -351,18 +384,21 @@ class BlindDraft {
     if (n > 0) seat.mil--;
     return true;
   }
-  isComplete() { return this.seats.every((s) => !s.hand); }
-  poolFor(pid) { return this.seat(pid)?.pool || []; }
+  isComplete() {
+    return this.seats.every((s) => !s.hand || !s.hand.length) &&
+      this.pending.every((p) => p === null) && this.round + 1 >= this.totalRounds;
+  }
+  poolFor(pid) { return this.seats[this.idx(pid)]?.pool || []; }
   stateFor(pid) {
-    const seat = this.seat(pid);
+    const seat = this.seats[this.idx(pid)];
     const hand = seat?.hand;
     return {
       mode: "blind",
       name: this.config.name || "",
-      round: (seat?.round || 0) + 1,
-      totalRounds: this.packsN,
-      picksLeft: seat?.picksLeft || 0,
-      done: !hand,
+      round: this.round + 1,
+      totalRounds: this.totalRounds,
+      pickNumber: this.pickNumber,
+      waiting: !hand,
       milCharges: seat?.mil || 0,
       maxReveal: hand ? Math.floor(hand.length / 2) : 0,
       pack: (hand || []).map((s) => ({
