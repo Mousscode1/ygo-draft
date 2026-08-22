@@ -63,7 +63,7 @@ function renderZoom() {
   previewActions.replaceChildren(
     it.pick
       ? el("button", { class: "primary big",
-          onclick: (e) => { e.stopPropagation(); const p = it.pick; hidePreview(); p(); } }, "✅ Choisir cette carte")
+          onclick: (e) => { e.stopPropagation(); const p = it.pick; hidePreview(); p(); } }, it.pickLabel || "✅ Choisir cette carte")
       : null);
   const multi = zoomItems.length > 1;
   previewPrev.hidden = previewNext.hidden = !multi;
@@ -79,7 +79,7 @@ function openZoomSession(items, index) {
   zoomOpenedAt = Date.now();
 }
 // Compat : ouverture d'une seule carte (sans navigation).
-function openZoom(src, name, onPick) { openZoomSession([{ src, name, pick: onPick }], 0); }
+function openZoom(src, name, onPick, pickLabel) { openZoomSession([{ src, name, pick: onPick, pickLabel }], 0); }
 function zoomStep(d) {
   const n = zoomIndex + d;
   if (n >= 0 && n < zoomItems.length) { zoomIndex = n; renderZoom(); }
@@ -159,7 +159,7 @@ if (!coarse) {
   // Tactile : zoom aussi pour les cartes non-jouables (deckbuilder, réserve) rendues en .card-img brut.
   document.addEventListener("click", (e) => {
     const img = e.target.closest(".card-img");
-    if (!img || img.closest(".card-btn")) return; // les .card-btn gèrent déjà leur zoom
+    if (!img || img.closest(".card-btn, .blind-card")) return; // gérés ailleurs
     // Session navigable sur toutes les cartes .card-img du même conteneur.
     const container = img.closest(".mini-grid, .pack-grid") || img.parentElement;
     const imgs = [...container.querySelectorAll(".card-img")].filter((im) => !im.closest(".card-btn"));
@@ -198,7 +198,9 @@ const DEFAULT_BLIND = {
   packs: 5,           // nb de boosters ouverts par joueur
   packSize: 9,        // cartes par booster (total draft = packs × packSize)
   difficulty: "normal",
-  milPct: 12,         // % de cartes portant le tag [Millénium]
+  milPct: 12,         // % de cartes portant le bonus Œil du Millénium
+  rodPct: 8,          // % de cartes portant la Baguette du Millénium
+  puzzlePct: 8,       // % de cartes portant le Puzzle du Millénium
 };
 
 // Données chargées une fois (remplies au démarrage, réaffichées au prochain tick)
@@ -904,7 +906,9 @@ function blindFields(cfg, isHost, update) {
     num("Boosters / joueur", "packs", 1, 5, 30),
     num("Cartes par booster", "packSize", 2, 9, 15),
     el("label", {}, "Difficulté des indices", diff),
-    num("% de cartes [Millénium]", "milPct", 0, 12, 100),
+    num("% cartes 👁️ Œil (révélation)", "milPct", 0, 12, 100),
+    num("% cartes 🪄 Baguette (vol)", "rodPct", 0, 8, 100),
+    num("% cartes 🧩 Puzzle (blocage)", "puzzlePct", 0, 8, 100),
     el("p", { class: "muted small" }, `≈ ${total} cartes draftées / joueur. Pool : Battle Packs + Staples (Magies/Pièges). Draft tournant : tu prends 1 carte, le booster passe au voisin, tu reçois le sien, etc.`),
   ];
 }
@@ -997,18 +1001,18 @@ function renderDraft(snap) {
 // ============================================================
 //  Écran : Blind Draft
 // ============================================================
-let blindMilMode = false;      // mode sélection du pouvoir Millénium
-let blindMilSel = new Set();   // slots choisis pour la révélation
-let blindFocus = null;         // slot en attente de confirmation de draft
+let blindMode = null;          // null | "eye" | "puzzle" | "rod"
+let blindSel = new Set();      // slots sélectionnés (Œil)
+let blindFocus = null;         // slot en attente de confirmation (draft ou puzzle)
 
 function renderBlindDraft(snap) {
   const b = snap.draft;
   const me = state.playerId;
   const active = !b.waiting;
+  const ch = b.charges || { eye: 0, rod: 0, puzzle: 0 };
 
-  // le slot focalisé n'existe plus dans le booster courant ? on l'oublie
   if (blindFocus != null && !b.pack.some((s) => s.slot === blindFocus)) blindFocus = null;
-  if (!active) { blindFocus = null; blindMilMode = false; }
+  if (!active) { blindFocus = null; blindMode = null; }
 
   const title = b.name ? `🕶️ ${b.name}` : "🕶️ Blind Draft";
   const banner = active
@@ -1016,65 +1020,104 @@ function renderBlindDraft(snap) {
         `Booster ${b.round}/${b.totalRounds} · Pick ${b.pickNumber} — prends 1 carte`)
     : el("div", { class: "blind-turn wait" }, "⏳ En attente du paquet du voisin…");
 
-  const canMil = active && b.milCharges > 0 && b.pack.length > 1;
-  const milBtn = el("button", { class: (blindMilMode ? "primary glow" : ""), disabled: !canMil,
-    onclick: () => { blindMilMode = !blindMilMode; blindMilSel.clear(); blindFocus = null; rerenderBlind(); } },
-    blindMilMode ? "✖ Annuler" : `🔮 Pouvoir Millénium (${b.milCharges})`);
-  const confirmMil = blindMilMode
-    ? el("button", { class: "primary", disabled: blindMilSel.size === 0,
+  // --- boutons de pouvoirs ---
+  const setMode = (m) => { blindMode = (blindMode === m ? null : m); blindSel.clear(); blindFocus = null; rerenderBlind(); };
+  const powBtn = (m, canUse, label) =>
+    el("button", { class: (blindMode === m ? "primary glow" : ""), disabled: !canUse, onclick: () => setMode(m) },
+      blindMode === m ? "✖ Annuler" : label);
+  const canEye = active && ch.eye > 0 && b.maxReveal > 0;
+  const canRod = active && ch.rod > 0 && (b.opponents?.length > 0);
+  const canPuz = active && ch.puzzle > 0 && b.pack.length > 2;
+  const eyeBtn = powBtn("eye", canEye, `👁️ Œil (${ch.eye})`);
+  const rodBtn = powBtn("rod", canRod, `🪄 Baguette (${ch.rod})`);
+  const puzBtn = powBtn("puzzle", canPuz, `🧩 Puzzle (${ch.puzzle})`);
+  const confirmEye = blindMode === "eye"
+    ? el("button", { class: "primary", disabled: blindSel.size === 0,
         onclick: async () => {
-          const slots = [...blindMilSel]; blindMilMode = false; blindMilSel.clear();
+          const slots = [...blindSel]; blindMode = null; blindSel.clear();
           await api.blindMillenium(state.code, me, slots).catch((e) => showError(e.message));
           lastBlindSig = null; tick();
-        } }, `Révéler ${blindMilSel.size}/${b.maxReveal}`)
+        } }, `Révéler ${blindSel.size}/${b.maxReveal}`)
     : null;
 
   const hud = el("div", { class: "row spread blind-hud" },
-    el("div", {}, `Cartes du booster : `, el("strong", {}, String(b.pack.length))),
-    el("div", { class: "row" }, milBtn, confirmMil,
+    el("div", {}, `Booster : `, el("strong", {}, String(b.pack.length)), " carte(s)"),
+    el("div", { class: "row" }, eyeBtn, rodBtn, puzBtn, confirmEye,
       el("button", { onclick: () => { if (confirm("Quitter la partie Blind Draft ?")) goHome(); } }, "✕ Quitter")));
 
-  const hint = blindMilMode
-    ? el("p", { class: "ok small" }, `🏺 Sélectionne jusqu'à ${b.maxReveal} carte(s) à révéler, puis clique « Révéler ».`)
-    : el("p", { class: "muted small" }, "Cartes face cachée : fie-toi aux étiquettes. Une carte 🏺 Millénium débloque une révélation.");
+  const hint = blindMode === "eye"
+    ? el("p", { class: "ok small" }, `👁️ Sélectionne jusqu'à ${b.maxReveal} carte(s) à révéler, puis « Révéler ».`)
+    : blindMode === "puzzle"
+    ? el("p", { class: "ok small" }, "🧩 Choisis une carte à bloquer pour le prochain tour du voisin.")
+    : blindMode === "rod"
+    ? el("p", { class: "ok small" }, "🪄 Choisis une carte à voler parmi les 5 derniers choix d'un adversaire.")
+    : el("p", { class: "muted small" }, "Cartes face cachée : fie-toi aux étiquettes. Certaines portent un pouvoir Millénium (👁️ 🪄 🧩).");
 
-  const focusBar = (blindFocus != null && active && !blindMilMode)
+  // --- barre de confirmation (draft ou blocage puzzle) ---
+  const focusBar = (blindFocus != null && active && (blindMode === null || blindMode === "puzzle"))
     ? el("div", { class: "blind-confirm" },
-        el("span", {}, "Drafter cette carte ?"),
+        el("span", {}, blindMode === "puzzle" ? "Bloquer cette carte pour le voisin ?" : "Drafter cette carte ?"),
         el("button", { class: "primary", onclick: async () => {
           const slot = blindFocus; blindFocus = null;
-          await api.blindPick(state.code, me, slot).catch((e) => showError(e.message));
+          if (blindMode === "puzzle") { blindMode = null; await api.blindPuzzle(state.code, me, slot).catch((e) => showError(e.message)); }
+          else await api.blindPick(state.code, me, slot).catch((e) => showError(e.message));
           lastBlindSig = null; tick();
-        } }, "✅ Drafter"),
+        } }, blindMode === "puzzle" ? "🧩 Bloquer" : "✅ Drafter"),
         el("button", { onclick: () => { blindFocus = null; rerenderBlind(); } }, "Annuler"))
     : null;
 
   const blindCard = (s) => {
-    const selected = blindMilSel.has(s.slot);
+    const selected = blindSel.has(s.slot);
     const focused = blindFocus === s.slot;
+    const cls = "blind-card" + (s.revealed ? " revealed" : "") + (selected ? " sel" : "") +
+      (focused ? " focus" : "") + (s.blocked ? " blocked" : "");
+    const revImg = s.revealed ? (s.revealed.imgBig || s.revealed.img) : null;
+    const img = s.revealed
+      ? el("img", { class: "card-img", src: s.revealed.img || s.revealed.imgBig, alt: s.revealed.name, loading: "lazy" })
+      : (s.bonus ? el("div", { class: "blind-back mil", title: BONUS_LABEL[s.bonus] }, bonusNode(s.bonus))
+                 : el("div", { class: "blind-back" }, el("span", {}, "?")));
+    if (revImg) img.dataset && (img.dataset.big = revImg); // aperçu agrandi (survol/zoom)
     return el("div", {
-      class: "blind-card" + (s.revealed ? " revealed" : "") + (selected ? " sel" : "") + (focused ? " focus" : ""),
+      class: cls,
       onclick: () => {
         if (!active) return;
-        if (blindMilMode) {
-          if (selected) blindMilSel.delete(s.slot);
-          else if (blindMilSel.size < b.maxReveal) blindMilSel.add(s.slot);
+        if (s.blocked) return showError("Carte bloquée par le Puzzle ce tour-ci");
+        if (blindMode === "eye") {
+          if (selected) blindSel.delete(s.slot);
+          else if (blindSel.size < b.maxReveal) blindSel.add(s.slot);
           rerenderBlind();
+        } else if (blindMode === "puzzle") {
+          if (b.pack.length <= 2) return showError("Impossible : 2 cartes ou moins dans le booster");
+          blindFocus = (blindFocus === s.slot ? null : s.slot); rerenderBlind();
+        } else if (s.revealed) {
+          // carte révélée → grand aperçu + possibilité de la drafter
+          openZoom(revImg, s.revealed.name, () => doBlindPick(s.slot), "✅ Drafter cette carte");
         } else {
-          blindFocus = (blindFocus === s.slot ? null : s.slot);
-          rerenderBlind();
+          blindFocus = (blindFocus === s.slot ? null : s.slot); rerenderBlind();
         }
       },
     },
-      (s.mil && s.revealed) ? el("span", { class: "mil-badge", title: "Carte Millénium" }, "🏺") : null,
-      s.revealed
-        ? el("img", { class: "card-img", src: s.revealed.imgBig || s.revealed.img, alt: s.revealed.name, loading: "lazy" })
-        : (s.mil
-            ? el("div", { class: "blind-back mil", title: "Carte Millénium" }, milEyeNode())
-            : el("div", { class: "blind-back" }, el("span", {}, "?"))),
+      s.bonus && s.revealed ? el("span", { class: "mil-badge", title: BONUS_LABEL[s.bonus] }, BONUS_EMOJI[s.bonus]) : null,
+      s.blocked ? el("span", { class: "block-badge", title: "Bloquée par le Puzzle" }, "🔒") : null,
+      img,
       el("div", { class: "blind-tags" },
         ...s.tags.map((t) => el("span", { class: "tag tag-" + t.cat, title: TAG_CAT[t.cat] || "" }, t.tag))));
   };
+
+  // --- panneau Baguette : les 5 derniers choix des adversaires ---
+  const rodPanel = (blindMode === "rod" && b.opponents?.length)
+    ? el("div", { class: "panel rod-panel" },
+        el("h3", {}, "🪄 Voler une carte (5 derniers choix adverses)"),
+        ...b.opponents.map((op) => {
+          const name = snap.lobby.players.find((p) => p.id === op.id)?.name || "Adversaire";
+          return el("div", {},
+            el("p", { class: "muted small" }, name + (op.picks.length ? "" : " — aucune carte")),
+            el("div", { class: "mini-grid" },
+              ...op.picks.map((c) => cardEl(
+                { id: c.name, name: c.name, img: c.img, imgBig: c.imgBig },
+                () => { openZoom(c.imgBig || c.img, c.name, () => doBlindRod(op.id, c.index), "🪄 Voler cette carte"); }))));
+        }))
+    : null;
 
   const mine = el("div", { class: "panel" },
     el("h3", {}, `Ma réserve (${b.myPool.length})`),
@@ -1086,10 +1129,14 @@ function renderBlindDraft(snap) {
     el("div", { class: "panel" },
       el("h2", {}, title),
       banner, hud, hint,
+      rodPanel,
       el("div", { class: "blind-grid" }, ...b.pack.map(blindCard))),
     mine);
   if (focusBar) app.appendChild(focusBar);
 }
+const BONUS_EMOJI = { eye: "👁️", rod: "🪄", puzzle: "🧩" };
+async function doBlindPick(slot) { await api.blindPick(state.code, state.playerId, slot).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
+async function doBlindRod(targetPid, index) { blindMode = null; await api.blindRod(state.code, state.playerId, targetPid, index).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 // re-render local sans attendre le prochain tick
 function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(snapshot); }
 
@@ -1108,14 +1155,37 @@ const MIL_EYE_SVG = `<svg viewBox="0 0 120 112" xmlns="http://www.w3.org/2000/sv
     <path d="M74 60 C96 66 104 84 96 98 C90 108 74 106 72 94 C71 86 80 82 86 88 C89 91 87 96 83 95" fill="none"/>
   </g>
 </svg>`;
-// Si public/img/millenium.png existe, on l'utilise ; sinon repli sur le SVG.
-// On teste une seule fois au démarrage (évite un 404 par carte Millénium).
-let milImgOk = false;
-(() => { const t = new Image(); t.onload = () => (milImgOk = true); t.src = "/img/millenium.png"; })();
-function milEyeNode() {
-  const wrap = el("div", { class: "mil-eye" });
-  if (milImgOk) wrap.appendChild(el("img", { class: "mil-eye-img", src: "/img/millenium.png", alt: "Millénium" }));
-  else wrap.innerHTML = MIL_EYE_SVG;
+// Baguette du Millénium (sceptre doré à œil).
+const MIL_ROD_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="#eab308" stroke="#6b4e00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="54" y="52" width="10" height="60" rx="5" transform="rotate(-32 59 82)"/>
+    <path d="M40 30 C58 18 70 22 74 34 C64 30 52 32 44 42 Z"/>
+    <path d="M36 58 C54 66 66 62 70 50 C60 54 48 52 40 44 Z"/>
+    <circle cx="55" cy="40" r="16" fill="#f5d020" stroke="#6b4e00" stroke-width="3"/>
+    <circle cx="55" cy="40" r="6" fill="#2a1e00" stroke="none"/>
+  </g>
+</svg>`;
+// Puzzle du Millénium (pendentif triangle inversé à œil).
+const MIL_PUZZLE_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="#eab308" stroke="#6b4e00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M50 6 a10 10 0 1 1 12 0" fill="none" stroke-width="6"/>
+    <path d="M16 22 L104 22 L60 108 Z"/>
+    <circle cx="60" cy="52" r="14" fill="#2a1e00" stroke="#6b4e00" stroke-width="2"/>
+    <circle cx="60" cy="52" r="5.5" fill="#000" stroke="none"/>
+  </g>
+</svg>`;
+const BONUS_SVG = { eye: MIL_EYE_SVG, rod: MIL_ROD_SVG, puzzle: MIL_PUZZLE_SVG };
+const BONUS_FILE = { eye: "millenium", rod: "rod", puzzle: "puzzle" };
+const BONUS_LABEL = { eye: "👁️ Œil du Millénium", rod: "🪄 Baguette du Millénium", puzzle: "🧩 Puzzle du Millénium" };
+// On teste une fois si le PNG de chaque bonus existe ; sinon repli SVG (évite les 404 répétés).
+const bonusImgOk = { eye: false, rod: false, puzzle: false };
+for (const k of Object.keys(BONUS_FILE)) {
+  const t = new Image(); t.onload = () => (bonusImgOk[k] = true); t.src = `/img/${BONUS_FILE[k]}.png`;
+}
+function bonusNode(bonus) {
+  const wrap = el("div", { class: "mil-eye", title: BONUS_LABEL[bonus] || "" });
+  if (bonusImgOk[bonus]) wrap.appendChild(el("img", { class: "mil-eye-img", src: `/img/${BONUS_FILE[bonus]}.png`, alt: bonus }));
+  else wrap.innerHTML = BONUS_SVG[bonus] || MIL_EYE_SVG;
   return wrap;
 }
 
@@ -1196,7 +1266,7 @@ function goHome() {
   stopPolling();
   lastLobbySig = null;
   lastBlindSig = null;
-  blindMilMode = false; blindMilSel.clear(); blindFocus = null;
+  blindMode = null; blindSel.clear(); blindFocus = null;
   history.replaceState(null, "", location.pathname);
   renderHome();
 }

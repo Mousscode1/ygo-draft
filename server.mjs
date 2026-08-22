@@ -303,16 +303,29 @@ function selectVisibleTags(cands, freq, cfg) {
   return chosen.map((c) => ({ tag: c.tag, cat: c.cat }));
 }
 
+// Catégorie de carte (pour le remplacement du vol par la Baguette).
+function cardKind(frameType) {
+  const f = (frameType || "").toLowerCase();
+  if (f === "spell") return "spell";
+  if (f === "trap") return "trap";
+  return "monster";
+}
+
 // Vrai draft tournant (« wheel ») : on prend 1 carte, le reste du booster passe
-// au voisin, on reçoit le sien, etc. jusqu'à épuisement des boosters. Boosters
-// générés aléatoirement depuis le pool (Battle Packs + staples), face cachée.
+// au voisin, on reçoit le sien, etc. Certaines cartes portent un bonus Millénium :
+//   - eye (Œil)     : révèle la moitié du booster courant (persistant pour soi)
+//   - rod (Baguette): vole 1 carte parmi les 5 derniers choix d'un adversaire
+//   - puzzle        : bloque 1 carte pour le prochain tour du voisin
 class BlindDraft {
   constructor(config, playerIds) {
     if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
     this.config = config;
     const n = playerIds.length;
     const cfg = BLIND_DIFF[config.difficulty] || BLIND_DIFF.normal;
-    const pmil = Math.max(0, Math.min(1, (config.milPct ?? 12) / 100));
+    const pEye = Math.max(0, (config.milPct ?? 12) / 100);
+    const pRod = Math.max(0, (config.rodPct ?? 8) / 100);
+    const pPuz = Math.max(0, (config.puzzlePct ?? 8) / 100);
+    const rollBonus = () => { const r = Math.random(); if (r < pEye) return "eye"; if (r < pEye + pRod) return "rod"; if (r < pEye + pRod + pPuz) return "puzzle"; return null; };
     this.packsN = Math.max(1, Math.min(config.packs || 5, 30));
     this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
     let slotId = 0;
@@ -320,32 +333,39 @@ class BlindDraft {
       shuffle([...BLIND_POOL]).slice(0, this.packSize).map((c) => ({
         slot: slotId++, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
         tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
-        mil: Math.random() < pmil,
+        bonus: rollBonus(),
       }));
-    // packsBySeat[seat][round] = booster ouvert par ce joueur à ce tour
     this.packsBySeat = Array.from({ length: n }, () => Array.from({ length: this.packsN }, makePack));
     this.totalRounds = this.packsN;
     this.round = 0;
     this.pickNumber = 1;
-    this.seats = playerIds.map((id, i) => ({ id, pool: [], hand: this.packsBySeat[i][0], mil: 0, revealed: new Set() }));
+    this.seats = playerIds.map((id, i) => ({
+      id, pool: [], hand: this.packsBySeat[i][0],
+      charges: { eye: 0, rod: 0, puzzle: 0 }, revealed: new Set(),
+    }));
     this.pending = playerIds.map(() => null);
+    this.blocked = new Map(); // slot -> pid qui ne peut pas la prendre à son prochain tour
   }
   idx(pid) { return this.seats.findIndex((s) => s.id === pid); }
-  // sens de rotation alterné à chaque booster (comme un vrai draft)
   neighbor(i) { const n = this.seats.length; return this.round % 2 === 0 ? (i + 1) % n : (i - 1 + n) % n; }
   pick(pid, slot) {
     const i = this.idx(pid);
     if (i < 0 || !this.seats[i].hand) return false;
+    if (this.blocked.get(slot) === pid) return false; // carte bloquée pour ce joueur ce tour
     const hand = this.seats[i].hand;
     const ci = hand.findIndex((s) => s.slot === slot);
     if (ci < 0) return false;
+    const handSlots = hand.map((s) => s.slot); // avant retrait
     const [s] = hand.splice(ci, 1);
     this.seats[i].pool.push({ id: s.id, name: s.name, img: s.img, imgBig: s.imgBig, frameType: s.frameType });
-    if (s.mil) this.seats[i].mil++;
+    if (s.bonus) this.seats[i].charges[s.bonus]++;
+    this.blocked.delete(slot);
     const rest = hand;
     this.seats[i].hand = null;
-    this.seats[i].revealed = new Set();
-    this.pending[this.neighbor(i)] = rest.length ? rest : null; // le booster passe au voisin
+    this.pending[this.neighbor(i)] = rest.length ? rest : null;
+    // un blocage visant ce joueur n'expire que s'il a vraiment eu la carte bloquée
+    // en main ce tour-ci (il l'a « esquivée ») — sinon il attend l'arrivée du booster.
+    for (const [sl, p] of [...this.blocked]) if (p === pid && handSlots.includes(sl)) this.blocked.delete(sl);
     this.advance();
     return true;
   }
@@ -357,7 +377,6 @@ class BlindDraft {
         if (this.seats[s].hand === null && this.pending[s] !== null) {
           this.seats[s].hand = this.pending[s];
           this.pending[s] = null;
-          this.seats[s].revealed = new Set();
           moved = true;
         }
       }
@@ -372,16 +391,50 @@ class BlindDraft {
       this.pickNumber++;
     }
   }
-  useMillenium(pid, slots) {
+  // Œil : révèle jusqu'à la moitié du booster courant (révélations conservées).
+  useEye(pid, slots) {
     const seat = this.seats[this.idx(pid)];
-    if (!seat || !seat.hand || seat.mil <= 0) return false;
-    const max = Math.floor(seat.hand.length / 2);
+    if (!seat || !seat.hand || seat.charges.eye <= 0) return false;
+    const already = seat.hand.filter((s) => seat.revealed.has(s.slot)).length;
+    const max = Math.max(0, Math.floor(seat.hand.length / 2) - already);
     let n = 0;
     for (const sl of slots || []) {
       if (n >= max) break;
-      if (seat.hand.some((s) => s.slot === sl)) { seat.revealed.add(sl); n++; }
+      if (seat.hand.some((s) => s.slot === sl) && !seat.revealed.has(sl)) { seat.revealed.add(sl); n++; }
     }
-    if (n > 0) seat.mil--;
+    if (n > 0) seat.charges.eye--;
+    return true;
+  }
+  // Baguette : vole 1 des 5 dernières cartes d'un adversaire ; il reçoit une carte
+  // aléatoire du même type (monstre/magie/piège).
+  useRod(pid, targetPid, poolIndex) {
+    const seat = this.seats[this.idx(pid)];
+    const target = this.seats[this.idx(targetPid)];
+    if (!seat || !target || seat.charges.rod <= 0 || targetPid === pid) return false;
+    const start = Math.max(0, target.pool.length - 5);
+    if (poolIndex < start || poolIndex >= target.pool.length) return false;
+    const [stolen] = target.pool.splice(poolIndex, 1);
+    seat.pool.push(stolen);
+    // compensation : carte aléatoire du même type
+    const kind = cardKind(stolen.frameType);
+    const same = BLIND_POOL.filter((c) => cardKind(c.frameType) === kind);
+    const rep = rnd(same.length ? same : BLIND_POOL);
+    target.pool.push({ id: rep.id, name: rep.name, img: rep.img, imgBig: rep.imgBig, frameType: rep.frameType });
+    seat.charges.rod--;
+    return true;
+  }
+  // Puzzle : bloque 1 carte du booster courant pour le prochain tour du voisin
+  // (interdit s'il reste 2 cartes ou moins).
+  usePuzzle(pid, slot) {
+    const i = this.idx(pid);
+    const seat = this.seats[i];
+    if (!seat || !seat.hand || seat.charges.puzzle <= 0) return false;
+    if (seat.hand.length <= 2) return false;
+    if (!seat.hand.some((s) => s.slot === slot)) return false;
+    const targetPid = this.seats[this.neighbor(i)].id;
+    if (targetPid === pid) return false; // pas d'adversaire (solo)
+    this.blocked.set(slot, targetPid);
+    seat.charges.puzzle--;
     return true;
   }
   isComplete() {
@@ -390,23 +443,37 @@ class BlindDraft {
   }
   poolFor(pid) { return this.seats[this.idx(pid)]?.pool || []; }
   stateFor(pid) {
-    const seat = this.seats[this.idx(pid)];
+    const i = this.idx(pid);
+    const seat = this.seats[i];
     const hand = seat?.hand;
-    return {
+    const alreadyRevealed = hand ? hand.filter((s) => seat.revealed.has(s.slot)).length : 0;
+    const out = {
       mode: "blind",
       name: this.config.name || "",
       round: this.round + 1,
       totalRounds: this.totalRounds,
       pickNumber: this.pickNumber,
       waiting: !hand,
-      milCharges: seat?.mil || 0,
-      maxReveal: hand ? Math.floor(hand.length / 2) : 0,
+      charges: seat ? { ...seat.charges } : { eye: 0, rod: 0, puzzle: 0 },
+      maxReveal: hand ? Math.max(0, Math.floor(hand.length / 2) - alreadyRevealed) : 0,
       pack: (hand || []).map((s) => ({
-        slot: s.slot, tags: s.tags, mil: s.mil,
+        slot: s.slot, tags: s.tags, bonus: s.bonus,
+        blocked: this.blocked.get(s.slot) === pid,
         revealed: seat?.revealed.has(s.slot) ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
       })),
       myPool: seat?.pool || [],
     };
+    // Pour la Baguette : les 5 derniers choix des adversaires (révélés pour viser).
+    if (seat && seat.charges.rod > 0 && this.seats.length > 1) {
+      out.opponents = this.seats.filter((s) => s.id !== pid).map((s) => ({
+        id: s.id,
+        picks: s.pool.slice(-5).map((c, k) => ({
+          index: Math.max(0, s.pool.length - 5) + k,
+          name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+        })),
+      }));
+    }
+    return out;
   }
 }
 
@@ -571,8 +638,16 @@ const server = createServer(async (req, res) => {
         }
         return send(res, 200, { ok: true });
       }
-      if (path === "/api/blind/millenium") {
-        if (l.draft && l.config.mode === "blind") l.draft.useMillenium(body.playerId, body.slots);
+      if (path === "/api/blind/millenium") { // Œil : révélation
+        if (l.draft && l.config.mode === "blind") l.draft.useEye(body.playerId, body.slots);
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/rod") { // Baguette : vol
+        if (l.draft && l.config.mode === "blind") l.draft.useRod(body.playerId, body.targetPid, body.index);
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/puzzle") { // Puzzle : blocage
+        if (l.draft && l.config.mode === "blind") l.draft.usePuzzle(body.playerId, body.slot);
         return send(res, 200, { ok: true });
       }
       if (path === "/api/state") {

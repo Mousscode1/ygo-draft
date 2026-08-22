@@ -20,6 +20,8 @@ export const api = {
   // Blind Draft
   blindPick: (code, playerId, slot) => post("/api/blind/pick", { code, playerId, slot }),
   blindMillenium: (code, playerId, slots) => post("/api/blind/millenium", { code, playerId, slots }),
+  blindRod: (code, playerId, targetPid, index) => post("/api/blind/rod", { code, playerId, targetPid, index }),
+  blindPuzzle: (code, playerId, slot) => post("/api/blind/puzzle", { code, playerId, slot }),
   state: (code, playerId) => post("/api/state", { code, playerId }),
   // Liste de tous les sets officiels (cache navigateur)
   sets: async () => {
