@@ -1219,15 +1219,22 @@ function probeBonus(k, exts) {
   if (!exts.length) return;
   const url = `/img/${BONUS_FILE[k]}.${exts[0]}`;
   const t = new Image();
-  t.onload = () => { bonusImgSrc[k] = url; };
+  t.onload = () => {
+    bonusImgSrc[k] = url;
+    // l'image est prête après le premier rendu → on redessine pour l'afficher
+    if (snapshot?.draft?.mode === "blind") rerenderBlind();
+  };
   t.onerror = () => probeBonus(k, exts.slice(1));
   t.src = url;
 }
 for (const k of Object.keys(BONUS_FILE)) probeBonus(k, ["png", "jpg", "jpeg", "webp"]);
 function bonusNode(bonus) {
   const wrap = el("div", { class: "mil-eye", title: BONUS_LABEL[bonus] || "" });
-  if (bonusImgSrc[bonus]) wrap.appendChild(el("img", { class: "mil-eye-img", src: bonusImgSrc[bonus], alt: bonus }));
-  else wrap.innerHTML = BONUS_SVG[bonus] || MIL_EYE_SVG;
+  if (bonusImgSrc[bonus]) {
+    const img = el("img", { class: "mil-eye-img", src: bonusImgSrc[bonus], alt: "" });
+    img.onerror = () => { wrap.innerHTML = BONUS_SVG[bonus] || MIL_EYE_SVG; }; // jamais de texte alt
+    wrap.appendChild(img);
+  } else wrap.innerHTML = BONUS_SVG[bonus] || MIL_EYE_SVG;
   return wrap;
 }
 
