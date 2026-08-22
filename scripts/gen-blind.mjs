@@ -102,11 +102,16 @@ function computeTags(c) {
     else add("Piège Normal", "B", 2);
   }
   if (isMonster) {
+    // Types spéciaux : toujours affichés (une Synchro/Xyz draftée à l'aveugle est
+    // souvent injouable → on le précise, force = true).
     if (frame === "normal") add("Vanilla", "B", 2);
-    if (frame === "ritual") add("Rituel", "B", 3);
-    if (["fusion", "synchro", "xyz", "link"].includes(frame)) add("Extra Deck", "B", 3);
-    if (frame.includes("pendulum")) add("Pendule", "B", 3);
-    if (/Tuner/.test(type)) add("Tuner", "B", 3);
+    if (frame === "ritual") add("Rituel", "B", 3, true);
+    if (frame === "fusion") add("Fusion", "B", 3, true);
+    if (frame === "synchro") add("Synchro", "B", 3, true);
+    if (frame === "xyz") add("Xyz", "B", 3, true);
+    if (frame === "link") add("Link", "B", 3, true);
+    if (frame.includes("pendulum")) add("Pendule", "B", 3, true);
+    if (/Tuner/.test(type)) add("Tuner", "B", 3, true);
     if (/Flip/.test(type)) add("Flip", "B", 3);
     if (/Spirit/.test(type)) add("Spirit", "B", 3);
     if (/Union/.test(type)) add("Union", "B", 3);

@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=8";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=8";
+import { api } from "./api.js?v=9";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=9";
 
 // ============================================================
 //  Helpers DOM
@@ -1135,8 +1135,7 @@ function renderBlindDraft(snap) {
       s.bonus && s.revealed ? el("span", { class: "mil-badge", title: BONUS_LABEL[s.bonus] }, BONUS_EMOJI[s.bonus]) : null,
       s.blocked ? el("span", { class: "block-badge", title: "Bloquée par le Puzzle" }, "🔒") : null,
       img,
-      el("div", { class: "blind-tags" },
-        ...s.tags.map((t) => el("span", { class: "tag tag-" + t.cat, title: TAG_CAT[t.cat] || "" }, t.tag))));
+      ...blindTagGroups(s.tags));
   };
 
   // --- panneau Baguette : les 5 derniers choix des adversaires ---
@@ -1178,6 +1177,20 @@ function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(s
 // libellés de catégories de tags (pour l'infobulle)
 const TAG_CAT = { A: "Nature", B: "Sous-type", C: "Attribut", D: "Type/Race",
   E: "Stats", F: "Emplacement d'effet", G: "Mécanique", H: "Rôle", I: "Coût/Contrainte" };
+const tagSpan = (t) => el("span", { class: "tag tag-" + t.cat, title: TAG_CAT[t.cat] || "" }, t.tag);
+// Un tag est « dans l'effet » s'il est un type/attribut MENTIONNÉ dans le texte
+// (force + C/D) ou une contrainte (I) → affiché dans un encart distinct.
+const isEffectTag = (t) => (t.force && (t.cat === "C" || t.cat === "D")) || t.cat === "I";
+function blindTagGroups(tags) {
+  const eff = tags.filter(isEffectTag);
+  const main = tags.filter((t) => !isEffectTag(t));
+  const out = [el("div", { class: "blind-tags" }, ...main.map(tagSpan))];
+  if (eff.length) {
+    out.push(el("div", { class: "blind-eff", title: "Mentionné dans l'effet de la carte (pas forcément son type/attribut)" },
+      el("span", { class: "blind-eff-lbl" }, "📜 effet :"), ...eff.map(tagSpan)));
+  }
+  return out;
+}
 
 // Œil du Millénium (SVG doré) — grand, centré sur les cartes Millénium face cachée.
 const MIL_EYE_SVG = `<svg viewBox="0 0 120 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

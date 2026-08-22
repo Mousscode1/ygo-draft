@@ -300,7 +300,7 @@ function selectVisibleTags(cands, freq, cfg) {
     push(pickWeighted(pool, invFreq));
   }
   shuffle(chosen);
-  return chosen.map((c) => ({ tag: c.tag, cat: c.cat }));
+  return chosen.map((c) => ({ tag: c.tag, cat: c.cat, force: !!c.force }));
 }
 
 // Catégorie de carte (pour le remplacement du vol par la Baguette).
@@ -415,10 +415,12 @@ class BlindDraft {
     if (poolIndex < start || poolIndex >= target.pool.length) return false;
     const [stolen] = target.pool.splice(poolIndex, 1);
     seat.pool.push(stolen);
-    // compensation : carte aléatoire du même type
+    // compensation : carte aléatoire du MÊME frameType exact (Xyz→Xyz, Synchro→
+    // Synchro, Effet→Effet…) ; repli sur le même grand type si aucune dispo.
+    const exact = BLIND_POOL.filter((c) => c.frameType === stolen.frameType);
     const kind = cardKind(stolen.frameType);
     const same = BLIND_POOL.filter((c) => cardKind(c.frameType) === kind);
-    const rep = rnd(same.length ? same : BLIND_POOL);
+    const rep = rnd(exact.length ? exact : (same.length ? same : BLIND_POOL));
     target.pool.push({ id: rep.id, name: rep.name, img: rep.img, imgBig: rep.imgBig, frameType: rep.frameType });
     seat.charges.rod--;
     return true;

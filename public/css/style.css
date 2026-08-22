@@ -268,6 +268,8 @@ button.glow { animation: glowpulse 1.1s ease-in-out infinite; }
   .blind-grid .blind-card { padding: 5px; border-radius: 8px; }
   .blind-grid .blind-tags { gap: 3px; margin-top: 5px; }
   .blind-grid .tag { font-size: .6rem; padding: 1px 5px; }
+  .blind-grid .blind-eff { padding: 3px 4px; gap: 3px; margin-top: 4px; }
+  .blind-grid .blind-eff-lbl { font-size: .5rem; }
   .blind-grid .mil-badge { font-size: .6rem; padding: 1px 6px; }
   .blind-grid .blind-back span { font-size: 1.6rem; }
 }
@@ -329,6 +331,12 @@ button.glow { animation: glowpulse 1.1s ease-in-out infinite; }
   box-shadow: 0 0 10px rgba(212,160,23,.7); }
 
 .blind-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+/* encart « dans l'effet » : type/attribut mentionné + contraintes */
+.blind-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px;
+  padding: 4px 6px; border-radius: 8px; border: 1px dashed #c9a24b;
+  background: rgba(201,162,75,.10); }
+.blind-eff-lbl { font-size: .58rem; font-weight: 800; color: #e0bd63; letter-spacing: .5px;
+  text-transform: uppercase; margin-right: 2px; }
 .tag { font-size: .72rem; font-weight: 700; border-radius: 6px; padding: 2px 7px;
   color: #0e1020; white-space: nowrap; }
 .tag-A { background: #9aa0b5; }               /* Nature */
