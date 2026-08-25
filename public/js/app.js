@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=11";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=11";
+import { api } from "./api.js?v=12";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=12";
 
 // ============================================================
 //  Helpers DOM
@@ -1097,11 +1097,29 @@ async function renderBlindPoolEditor(backFn) {
       el("span", { class: "pool-name" }, c.name));
     return n;
   };
+  // --- filtre par catégorie (nature + sous-type) ---
+  let activeCat = "";
+  const CAT_ORDER = ["Monstre", "Magie", "Piège", "Vanilla", "Tuner", "Rituel", "Fusion", "Synchro", "Xyz", "Link",
+    "Pendule", "Flip", "Spirit", "Union", "Gemini", "Toon",
+    "Piège Normal", "Piège Continu", "Piège-Contre",
+    "Magie Normale", "Magie Continue", "Magie d'Équipement", "Magie de Terrain", "Magie Jeu-Rapide", "Magie Rituelle"];
+  const present = new Set(pool.flatMap((c) => c.cats || []));
+  const cats = CAT_ORDER.filter((c) => present.has(c));
+  const catBar = el("div", { class: "chip-row pool-filter" });
   const drawList = () => {
     const q = search.value.trim().toLowerCase();
-    const list = q ? pool.filter((c) => c.name.toLowerCase().includes(q)) : pool;
+    const list = pool.filter((c) =>
+      (!q || c.name.toLowerCase().includes(q)) &&
+      (!activeCat || (c.cats || []).includes(activeCat)));
     grid.replaceChildren(...list.map(cardNode));
+    [...catBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.cat === activeCat));
   };
+  const catChip = (val, label) => {
+    const b = el("button", { class: "chip", onclick: () => { activeCat = val; drawList(); } }, label);
+    b.dataset.cat = val;
+    return b;
+  };
+  catBar.append(catChip("", "Toutes"), ...cats.map((c) => catChip(c, c)));
   search.addEventListener("input", drawList);
   updateCounter(); drawList();
 
@@ -1151,6 +1169,8 @@ async function renderBlindPoolEditor(backFn) {
       el("div", { class: "row" }, presetSel, loadBtn, delBtn),
       el("div", { class: "row" }, nameInp, saveBtn)),
     search,
+    el("p", { class: "muted small" }, "Filtrer par catégorie :"),
+    catBar,
     el("div", { class: "row" }, el("button", { class: "primary", onclick: validate }, "✅ Valider ce pool")),
     grid));
 }

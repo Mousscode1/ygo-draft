@@ -342,6 +342,7 @@ button.glow { animation: glowpulse 1.1s ease-in-out infinite; }
 .pool-card .pool-name { display: block; font-size: .58rem; line-height: 1.1; margin-top: 2px;
   color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pool-card.excluded { opacity: .28; filter: grayscale(1); }
+.pool-filter { margin: 4px 0 10px; }
 
 /* encart « dans l'effet » : type/attribut mentionné + contraintes */
 .blind-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px;

@@ -574,9 +574,13 @@ const server = createServer(async (req, res) => {
         return send(res, 200, await fetchCardsByIds(ids));
       }
 
-      // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
+      // Liste du pool Blind Draft (pour visualiser/limiter/filtrer avant lancement)
+      // cats = nature + sous-type (Monstre/Magie/Piège, Synchro, Xyz, Piège Continu…)
       if (path === "/api/blind/pool" && req.method === "GET") {
-        return send(res, 200, BLIND_POOL.map((c) => ({ id: c.id, name: c.name, img: c.img })));
+        return send(res, 200, BLIND_POOL.map((c) => ({
+          id: c.id, name: c.name, img: c.img,
+          cats: (c.candidates || []).filter((t) => t.cat === "A" || t.cat === "B").map((t) => t.tag),
+        })));
       }
 
       // Contenu d'un set (pour l'explorateur de boosters)
