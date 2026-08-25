@@ -22,6 +22,11 @@ export const api = {
   blindMillenium: (code, playerId, slots) => post("/api/blind/millenium", { code, playerId, slots }),
   blindRod: (code, playerId, targetPid, index) => post("/api/blind/rod", { code, playerId, targetPid, index }),
   blindPuzzle: (code, playerId, slot) => post("/api/blind/puzzle", { code, playerId, slot }),
+  // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
+  blindPoolList: async () => {
+    if (!api._blindPool) api._blindPool = (await (await fetch("/api/blind/pool")).json()) || [];
+    return api._blindPool;
+  },
   state: (code, playerId) => post("/api/state", { code, playerId }),
   // Liste de tous les sets officiels (cache navigateur)
   sets: async () => {

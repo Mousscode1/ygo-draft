@@ -328,9 +328,13 @@ class BlindDraft {
     const rollBonus = () => { const r = Math.random(); if (r < pEye) return "eye"; if (r < pEye + pRod) return "rod"; if (r < pEye + pRod + pPuz) return "puzzle"; return null; };
     this.packsN = Math.max(1, Math.min(config.packs || 5, 30));
     this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
+    // pool limité au sous-ensemble choisi (config.pool = liste d'ids), sinon tout
+    const allow = Array.isArray(config.pool) && config.pool.length ? new Set(config.pool) : null;
+    this.cardPool = allow ? BLIND_POOL.filter((c) => allow.has(c.id)) : BLIND_POOL;
+    if (this.cardPool.length < this.packSize) throw new Error("Pool trop petit pour la taille de booster.");
     let slotId = 0;
     const makePack = () =>
-      shuffle([...BLIND_POOL]).slice(0, this.packSize).map((c) => ({
+      shuffle([...this.cardPool]).slice(0, this.packSize).map((c) => ({
         slot: slotId++, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
         tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
         bonus: rollBonus(),
@@ -417,10 +421,11 @@ class BlindDraft {
     seat.pool.push(stolen);
     // compensation : carte aléatoire du MÊME frameType exact (Xyz→Xyz, Synchro→
     // Synchro, Effet→Effet…) ; repli sur le même grand type si aucune dispo.
-    const exact = BLIND_POOL.filter((c) => c.frameType === stolen.frameType);
+    const pool = this.cardPool;
+    const exact = pool.filter((c) => c.frameType === stolen.frameType);
     const kind = cardKind(stolen.frameType);
-    const same = BLIND_POOL.filter((c) => cardKind(c.frameType) === kind);
-    const rep = rnd(exact.length ? exact : (same.length ? same : BLIND_POOL));
+    const same = pool.filter((c) => cardKind(c.frameType) === kind);
+    const rep = rnd(exact.length ? exact : (same.length ? same : pool));
     target.pool.push({ id: rep.id, name: rep.name, img: rep.img, imgBig: rep.imgBig, frameType: rep.frameType });
     seat.charges.rod--;
     return true;
@@ -567,6 +572,11 @@ const server = createServer(async (req, res) => {
       if (path === "/api/cards" && req.method === "GET") {
         const ids = (url.searchParams.get("ids") || "").split(",").map(Number).filter(Boolean);
         return send(res, 200, await fetchCardsByIds(ids));
+      }
+
+      // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
+      if (path === "/api/blind/pool" && req.method === "GET") {
+        return send(res, 200, BLIND_POOL.map((c) => ({ id: c.id, name: c.name, img: c.img })));
       }
 
       // Contenu d'un set (pour l'explorateur de boosters)

@@ -334,6 +334,15 @@ button.glow { animation: glowpulse 1.1s ease-in-out infinite; }
   box-shadow: 0 0 10px rgba(212,160,23,.7); }
 
 .blind-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+/* éditeur du pool Blind Draft */
+.pool-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)) !important;
+  max-height: 58vh; overflow-y: auto; padding: 4px; border: 1px solid #2a2f4a; border-radius: 8px; }
+.pool-card { cursor: pointer; text-align: center; border-radius: 6px; padding: 3px; }
+.pool-card .card-img { width: 100%; border-radius: 4px; display: block; }
+.pool-card .pool-name { display: block; font-size: .58rem; line-height: 1.1; margin-top: 2px;
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pool-card.excluded { opacity: .28; filter: grayscale(1); }
+
 /* encart « dans l'effet » : type/attribut mentionné + contraintes */
 .blind-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px;
   padding: 4px 6px; border-radius: 8px; border: 1px dashed #c9a24b;

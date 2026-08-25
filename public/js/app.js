@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=10";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=10";
+import { api } from "./api.js?v=11";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=11";
 
 // ============================================================
 //  Helpers DOM
@@ -1000,28 +1000,45 @@ function renderDraft(snap) {
 // ============================================================
 //  Écran : Réglages Blind Draft (solo ou lobby)
 // ============================================================
+let blindKeptIds = null; // sous-ensemble de cartes choisi (null = tout le pool)
+const BLIND_POOL_PRESETS = "blindPoolPresets";
+const loadPoolPresets = () => { try { return JSON.parse(localStorage.getItem(BLIND_POOL_PRESETS)) || []; } catch { return []; } };
+const savePoolPresets = (l) => localStorage.setItem(BLIND_POOL_PRESETS, JSON.stringify(l));
+
+let blindSetupState = null; // conserve les réglages quand on va éditer le pool
 function renderBlindSetup(prefillName = "") {
   state.phase = "blind-setup";
+  const S = blindSetupState || {};
   const pseudo = el("input", { value: prefillName || localStorage.getItem("name") || "", placeholder: "Pseudo" });
-  const nameI = el("input", { value: "", placeholder: "Nom du draft (ex : Mon draft rétro)" });
+  const nameI = el("input", { value: S.name || "", placeholder: "Nom du draft (ex : Mon draft rétro)" });
   const numF = (label, def, min, max) => {
     const i = el("input", { type: "number", value: def, min, max });
     return { label: el("label", {}, label, i), get: () => Math.max(min, Math.min(max, +i.value || 0)) };
   };
-  const packs = numF("Boosters / joueur", 5, 1, 30);
-  const size = numF("Cartes par booster", 9, 2, 15);
+  const packs = numF("Boosters / joueur", S.packs ?? 5, 1, 30);
+  const size = numF("Cartes par booster", S.packSize ?? 9, 2, 15);
+  const dsel = S.difficulty || "normal";
   const diff = el("select", {},
-    el("option", { value: "facile" }, "Facile (plus d'indices)"),
-    el("option", { value: "normal", selected: "" }, "Normal"),
-    el("option", { value: "extreme" }, "Extrême (indices rares)"));
-  const eye = numF("% 👁️ Œil — révèle la moitié du booster", 12, 0, 100);
-  const rod = numF("% 🪄 Baguette — vole une carte adverse", 8, 0, 100);
-  const puz = numF("% 🧩 Puzzle — bloque une carte", 8, 0, 100);
+    el("option", { value: "facile", selected: dsel === "facile" ? "" : undefined }, "Facile (plus d'indices)"),
+    el("option", { value: "normal", selected: dsel === "normal" ? "" : undefined }, "Normal"),
+    el("option", { value: "extreme", selected: dsel === "extreme" ? "" : undefined }, "Extrême (indices rares)"));
+  const eye = numF("% 👁️ Œil — révèle la moitié du booster", S.milPct ?? 12, 0, 100);
+  const rod = numF("% 🪄 Baguette — vole une carte adverse", S.rodPct ?? 8, 0, 100);
+  const puz = numF("% 🧩 Puzzle — bloque une carte", S.puzzlePct ?? 8, 0, 100);
+  const snapshotSetup = () => { blindSetupState = { ...build() }; delete blindSetupState.pool; };
   const build = () => ({
     mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
     milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
+    ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
+  const poolStatus = el("p", { class: "muted small" });
+  const refreshPoolStatus = () => {
+    poolStatus.textContent = blindKeptIds
+      ? `Pool limité : ${blindKeptIds.length} carte(s) sélectionnée(s).`
+      : "Pool complet (toutes les cartes).";
+  };
+  refreshPoolStatus();
   const savePseudo = () => { const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n); return n; };
   const solo = async () => {
     const n = savePseudo() || "Solo";
@@ -1049,10 +1066,93 @@ function renderBlindSetup(prefillName = "") {
       el("h3", {}, "Taux des pouvoirs Millénium"),
       el("p", { class: "muted small" }, "Pourcentage de cartes portant chaque pouvoir (0 = désactivé)."),
       eye.label, rod.label, puz.label,
+      el("h3", {}, "Pool de cartes"),
+      poolStatus,
+      el("div", { class: "row" },
+        el("button", { onclick: () => { snapshotSetup(); renderBlindPoolEditor(() => renderBlindSetup()); } },
+          "🃏 Voir / limiter le pool"),
+        blindKeptIds ? el("button", { onclick: () => { blindKeptIds = null; refreshPoolStatus(); } }, "↺ Pool complet") : null),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: solo }, "🎯 Jouer en solo"),
         el("button", { onclick: lobby }, "👥 Créer un lobby (multi)")),
       el("p", { class: "muted small" }, "En multi, la Baguette et le Puzzle ciblent les adversaires.")));
+}
+
+// ============================================================
+//  Écran : Éditeur du pool Blind Draft (voir / limiter / sauvegarder)
+// ============================================================
+async function renderBlindPoolEditor(backFn) {
+  state.phase = "blind-pool";
+  const pool = await api.blindPoolList().catch(() => []);
+  const kept = new Set(blindKeptIds || pool.map((c) => c.id));
+
+  const counter = el("span", { class: "muted" });
+  const updateCounter = () => (counter.textContent = `${kept.size} / ${pool.length} incluses`);
+  const grid = el("div", { class: "mini-grid pool-grid" });
+  const search = el("input", { placeholder: "Rechercher une carte…" });
+  const cardNode = (c) => {
+    const n = el("div", { class: "pool-card" + (kept.has(c.id) ? "" : " excluded"), title: c.name,
+      onclick: () => { kept.has(c.id) ? kept.delete(c.id) : kept.add(c.id); n.classList.toggle("excluded"); updateCounter(); } },
+      el("img", { class: "card-img", src: c.img, alt: c.name, loading: "lazy", draggable: "false" }),
+      el("span", { class: "pool-name" }, c.name));
+    return n;
+  };
+  const drawList = () => {
+    const q = search.value.trim().toLowerCase();
+    const list = q ? pool.filter((c) => c.name.toLowerCase().includes(q)) : pool;
+    grid.replaceChildren(...list.map(cardNode));
+  };
+  search.addEventListener("input", drawList);
+  updateCounter(); drawList();
+
+  // presets de pool (localStorage)
+  const presetSel = el("select", {});
+  const nameInp = el("input", { placeholder: "Nom du pool (ex : Sans Extra Deck)" });
+  const rebuildPresets = () => {
+    const ps = loadPoolPresets();
+    presetSel.replaceChildren(
+      el("option", { value: "" }, ps.length ? "— Charger un pool sauvegardé —" : "— Aucun pool sauvegardé —"),
+      ...ps.map((p) => el("option", { value: p.name }, `${p.name} (${p.ids.length})`)));
+  };
+  rebuildPresets();
+  const saveBtn = el("button", { onclick: () => {
+    const nm = nameInp.value.trim();
+    if (!nm) return showError("Donne un nom au pool");
+    savePoolPresets([...loadPoolPresets().filter((p) => p.name !== nm), { name: nm, ids: [...kept] }]);
+    rebuildPresets(); showError(`Pool « ${nm} » sauvegardé ✅`);
+  } }, "💾 Sauvegarder");
+  const loadBtn = el("button", { onclick: () => {
+    const p = loadPoolPresets().find((x) => x.name === presetSel.value);
+    if (!p) return showError("Choisis un pool à charger");
+    kept.clear(); p.ids.forEach((id) => kept.add(id)); updateCounter(); drawList();
+    showError(`Pool « ${p.name} » chargé ✅`);
+  } }, "📥 Charger");
+  const delBtn = el("button", { title: "Supprimer", onclick: () => {
+    const nm = presetSel.value; if (!nm) return;
+    savePoolPresets(loadPoolPresets().filter((p) => p.name !== nm)); rebuildPresets();
+  } }, "🗑");
+
+  const validate = () => {
+    if (kept.size === 0) return showError("Le pool ne peut pas être vide");
+    blindKeptIds = kept.size >= pool.length ? null : [...kept]; // tout inclus = pool complet
+    backFn();
+  };
+
+  app.replaceChildren(el("div", { class: "panel" },
+    el("div", { class: "row spread" },
+      el("h2", {}, "🃏 Pool Blind Draft"),
+      el("button", { onclick: backFn }, "← Retour (annuler)")),
+    el("p", { class: "muted small" }, "Clique une carte pour l'exclure/l'inclure. Les cartes grisées ne seront pas dans le draft."),
+    el("div", { class: "row" }, counter,
+      el("button", { onclick: () => { pool.forEach((c) => kept.add(c.id)); updateCounter(); drawList(); } }, "Tout inclure"),
+      el("button", { onclick: () => { kept.clear(); updateCounter(); drawList(); } }, "Tout exclure")),
+    el("fieldset", { class: "presets" },
+      el("label", {}, "💾 Pools de cartes sauvegardés"),
+      el("div", { class: "row" }, presetSel, loadBtn, delBtn),
+      el("div", { class: "row" }, nameInp, saveBtn)),
+    search,
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: validate }, "✅ Valider ce pool")),
+    grid));
 }
 
 // ============================================================
