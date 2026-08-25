@@ -17,10 +17,11 @@ const CUBES = join(ROOT, "public", "cubes");
 const OUT_DIR = join(ROOT, "data");
 const API = "https://db.ygoprodeck.com/api/v7";
 
-// Sources du pool Blind Draft : Battle Packs + staples Magies/Pièges.
+// Sources du pool Blind Draft : Battle Packs + staples (Monstres/Magies/Pièges)
+// + Extra Deck générique (Synchro/Xyz).
 const SOURCE_CUBES = [
   "battle-pack-1", "battle-pack-2", "battle-pack-3",
-  "staples-spells", "staples-traps",
+  "staples-monsters", "staples-spells", "staples-traps", "generic-extra",
 ];
 
 async function cubeIds(id) {

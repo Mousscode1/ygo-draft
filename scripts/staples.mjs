@@ -105,3 +105,33 @@ export const STAPLE_TRAPS = [
   // Modernes staples
   "Infinite Impermanence", "Evenly Matched", "Solemn Strike", "Lost Wind",
 ];
+
+// Extra Deck générique : Synchros & Xyz jouables avec du matériel générique
+// (pas d'archétype requis). Pour le cube "generic-extra" et le pool Blind Draft.
+export const EXTRA_GENERIC = [
+  // ── Synchros génériques ──
+  "Stardust Dragon", "Black Rose Dragon", "Scrap Dragon", "Ancient Fairy Dragon",
+  "Brionac, Dragon of the Ice Barrier", "Goyo Guardian", "Junk Warrior", "Armory Arm",
+  "Formula Synchron", "Colossal Fighter", "Red Dragon Archfiend", "Thought Ruler Archfiend",
+  "Mist Wurm", "Trishula, Dragon of the Ice Barrier", "Black-Winged Dragon", "Dark End Dragon",
+  "Light End Dragon", "T.G. Hyper Librarian", "Michael, the Arch-Lightsworn", "Crimson Blader",
+  "Scrap Twin Dragon", "Star Eater", "PSY-Framelord Omega", "Coral Dragon", "Clear Wing Synchro Dragon",
+  "Ally of Justice Catastor", "Stardust Spark Dragon", "Cosmic Blazar Dragon", "Shooting Star Dragon",
+  "Life Stream Dragon", "Explosive Magician", "Magical Android", "Tempest Magician", "Nitro Warrior",
+  "Turbo Warrior", "Gaia Knight, the Force of Earth", "X-Saber Wayne", "Naturia Beast",
+  "Naturia Barkion", "Blackwing Armor Master", "Iron Chain Dragon", "Chaos King Archfiend",
+  "Dewloren, Tiger King of the Ice Barrier", "Ancient Sacred Wyvern",
+  // ── Xyz génériques ──
+  "Number 39: Utopia", "Number C39: Utopia Ray", "Number 101: Silent Honor ARK", "Gagaga Cowboy",
+  "Maestroke the Symphony Djinn", "Number 50: Blackship of Corn", "Steelswarm Roach",
+  "Number 106: Giant Hand", "Diamond Dire Wolf", "Abyss Dweller", "Castel, the Skyblaster Musketeer",
+  "Cairngorgon, Antiluminescent Knight", "Tornado Dragon", "Number 41: Bagooska the Terribly Tired Tapir",
+  "Leviair the Sea Dragon", "Wind-Up Zenmaines", "Number 17: Leviathan Dragon", "Daigusto Emeral",
+  "Lavalval Chain", "M-X-Saber Invoker", "Evolzar Laggia", "Evolzar Dolkka", "Gagaga Samurai",
+  "Number 61: Volcasaurus", "Photon Papilloperative", "Number 80: Rhapsody in Berserk",
+  "Constellar Pleiades", "Number 47: Nightmare Shark", "Gem-Knight Pearl",
+  "Number 30: Acid Golem of Destruction", "Blade Armor Ninja", "Temtempo the Percussion Djinn",
+  "Number 20: Giga-Brilliant", "Grenosaurus", "King of the Feral Imps", "Number 82: Heartlandraco",
+  "Number 66: Master Key Beetle", "Bujintei Tsukuyomi", "Dark Rebellion Xyz Dragon",
+  "Number 38: Hope Harbinger Dragon Titanic Galaxy",
+];

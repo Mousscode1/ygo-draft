@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=9";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=9";
+import { api } from "./api.js?v=10";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=10";
 
 // ============================================================
 //  Helpers DOM
@@ -375,14 +375,10 @@ function renderNoahSetup() {
     startBtn.disabled = !n;
   };
 
-  const presetSelect = el("select", {
-    onchange: async (e) => {
-      if (!e.target.value) return;
-      try { const c = await api.cube(e.target.value); cubeIds = c.ids || []; refresh(cubeIds.length, c.name); }
-      catch { showError("Impossible de charger ce cube"); }
-    } },
-    el("option", { value: "" }, "— Choisir un cube préfait —"),
-    ...presetCubes.map((c) => el("option", { value: c.id }, `${c.name} (${c.count})`)));
+  const checklist = cubeChecklist([], true, async (checked) => {
+    try { cubeIds = await unionCubes(checked); refresh(cubeIds.length, `${checked.length} cube(s)`); }
+    catch { showError("Impossible de charger ces cubes"); }
+  });
 
   const fileInput = el("input", { type: "file", accept: ".txt,.json,.ydk", hidden: "",
     onchange: (e) => {
@@ -432,7 +428,8 @@ function renderNoahSetup() {
       el("div", { class: "row spread" },
         el("h2", {}, "⚡ Mode Matrix — préparation"),
         el("button", { onclick: renderHome }, "← Retour")),
-      el("label", {}, "Cube préfait", presetSelect),
+      el("label", {}, "Cubes préfaits (coche un ou plusieurs) :"),
+      checklist,
       el("div", { class: "row" },
         el("button", { onclick: () => fileInput.click() }, "📂 Importer un cube"), fileInput),
       el("label", {}, "Vitesse de défilement", speed),
@@ -702,6 +699,32 @@ function parseCubeFile(text) {
 }
 
 // --- Champs de configuration : mode Cube ---
+// --- Sélection multi-cubes (cases à cocher, fusion des passcodes) ---
+const cubeCache = {};
+async function cubeIdsFor(id) {
+  if (!cubeCache[id]) cubeCache[id] = await api.cube(id).then((c) => c.ids || []).catch(() => []);
+  return cubeCache[id];
+}
+async function unionCubes(ids) {
+  const set = new Set();
+  for (const id of ids) (await cubeIdsFor(id)).forEach((x) => set.add(x));
+  return [...set];
+}
+// Liste de cases à cocher des cubes préfaits. onChange(checkedIds[]) reçoit la
+// liste des cubes cochés LUE EN DIRECT du DOM (robuste aux re-renders).
+function cubeChecklist(selectedIds, isHost, onChange) {
+  const box = el("div", { class: "cube-checklist" });
+  const read = () => [...box.querySelectorAll("input:checked")].map((i) => i.value);
+  for (const c of presetCubes) {
+    box.appendChild(el("label", { class: "check" },
+      el("input", { type: "checkbox", value: c.id, disabled: !isHost,
+        checked: selectedIds.includes(c.id) ? "" : undefined,
+        onchange: () => onChange(read()) }),
+      el("span", {}, `${c.name} (${c.count})`)));
+  }
+  return box;
+}
+
 function cubeFields(cfg, isHost, update) {
   const num = (label, key, min, def) =>
     el("label", {}, label,
@@ -715,18 +738,16 @@ function cubeFields(cfg, isHost, update) {
         `Cube actuel : ${count} cartes (≈ ${needed}/joueur requis).`)
     : el("p", { class: "muted" }, "Aucun cube chargé.");
 
-  // menu déroulant des cubes préfaits
-  const presetSelect = el("select", { disabled: !isHost,
-    onchange: async (e) => {
-      const id = e.target.value;
-      if (!id) return;
-      try { const c = await api.cube(id); update({ cubeList: c.ids || [] }); }
-      catch { showError("Impossible de charger ce cube"); }
-    } },
-    el("option", { value: "" }, "— Choisir un cube préfait —"),
-    ...presetCubes.map((c) => el("option", { value: c.id }, `${c.name} (${c.count})`)));
+  // Multi-sélection de cubes préfaits (fusionnés) — lecture directe du DOM
+  const selectedIds = cfg.cubeIds || [];
+  const onToggle = async (checked) => {
+    try {
+      const list = await unionCubes(checked);
+      update({ cubeIds: checked, cubeList: list });
+    } catch { showError("Impossible de charger ces cubes"); }
+  };
 
-  // import fichier
+  // import fichier (remplace la sélection de cubes)
   const fileInput = el("input", { type: "file", accept: ".txt,.json,.ydk", hidden: "",
     onchange: (e) => {
       const f = e.target.files[0];
@@ -735,7 +756,7 @@ function cubeFields(cfg, isHost, update) {
       r.onload = () => {
         const ids = parseCubeFile(String(r.result));
         if (!ids.length) return showError("Aucun passcode trouvé dans le fichier");
-        update({ cubeList: ids });
+        update({ cubeList: ids, cubeIds: [] });
         showError(`Cube importé : ${ids.length} cartes ✅`);
       };
       r.readAsText(f);
@@ -744,14 +765,15 @@ function cubeFields(cfg, isHost, update) {
   return [
     num("Taille d'un booster", "packSize", 3, 15),
     num("Boosters / joueur", "packsPerPlayer", 1, 3),
-    el("label", {}, "Cube préfait", presetSelect),
+    el("label", {}, "Cubes préfaits (coche un ou plusieurs) :"),
+    cubeChecklist(selectedIds, isHost, onToggle),
     el("div", { class: "row" },
       el("button", { disabled: !isHost, onclick: () => fileInput.click() }, "📂 Importer un cube (.txt/.json/.ydk)"),
       fileInput),
     status,
     el("label", {}, "Liste du cube (passcodes éditables)",
       el("textarea", { rows: 4, disabled: !isHost,
-        onchange: (e) => update({ cubeList: e.target.value.split(/[\s,]+/).map(Number).filter((n) => n) }) },
+        onchange: (e) => update({ cubeList: e.target.value.split(/[\s,]+/).map(Number).filter((n) => n), cubeIds: [] }) },
         (cfg.cubeList || []).join(", "))),
   ];
 }

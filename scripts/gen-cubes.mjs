@@ -6,7 +6,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS } from "./staples.mjs";
+import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC } from "./staples.mjs";
 
 const API = "https://db.ygoprodeck.com/api/v7";
 const OUT = join(fileURLToPath(new URL("..", import.meta.url)), "public", "cubes");
@@ -56,6 +56,9 @@ const CUBES = [
   { id: "staples-traps", name: "Staples — Pièges",
     desc: "Pièges génériques : battle traps, negations, floodgates, Trap Holes.",
     cardNames: STAPLE_TRAPS },
+  { id: "generic-extra", name: "Extra Deck générique (Synchro/Xyz)",
+    desc: "Synchros & Xyz jouables avec du matériel générique (sans archétype).",
+    cardNames: EXTRA_GENERIC },
 ];
 
 async function setIds(setName) {

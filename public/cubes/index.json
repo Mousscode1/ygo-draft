@@ -76,5 +76,11 @@
     "name": "Staples — Pièges",
     "desc": "Pièges génériques : battle traps, negations, floodgates, Trap Holes.",
     "count": 71
+  },
+  {
+    "id": "generic-extra",
+    "name": "Extra Deck générique (Synchro/Xyz)",
+    "desc": "Synchros & Xyz jouables avec du matériel générique (sans archétype).",
+    "count": 84
   }
 ]
