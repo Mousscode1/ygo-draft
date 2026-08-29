@@ -18,11 +18,18 @@ const OUT_DIR = join(ROOT, "data");
 const API = "https://db.ygoprodeck.com/api/v7";
 
 // Sources du pool Blind Draft : Battle Packs + staples (Monstres/Magies/Pièges)
-// + Extra Deck générique (Synchro/Xyz).
+// + Extra Deck générique + Terrains génériques + Monstres Normaux génériques.
 const SOURCE_CUBES = [
   "battle-pack-1", "battle-pack-2", "battle-pack-3",
-  "staples-monsters", "staples-spells", "staples-traps", "generic-extra",
+  "staples-monsters", "staples-spells", "staples-traps",
+  "generic-extra", "generic-fields", "generic-normals",
 ];
+// Libellés courts pour le filtre par source dans l'éditeur de pool.
+const SOURCE_LABEL = {
+  "battle-pack-1": "Battle Pack 1", "battle-pack-2": "Battle Pack 2", "battle-pack-3": "Battle Pack 3",
+  "staples-monsters": "Staples Monstres", "staples-spells": "Staples Magies", "staples-traps": "Staples Pièges",
+  "generic-extra": "Extra générique", "generic-fields": "Terrains", "generic-normals": "Normaux",
+};
 
 async function cubeIds(id) {
   try {
@@ -210,18 +217,26 @@ function computeTags(c) {
   return [...byTag.values()].map((x) => (x.force ? x : { tag: x.tag, cat: x.cat, r: x.r }));
 }
 
-// ── Assemblage ──
-const ids = new Set();
-for (const id of SOURCE_CUBES) (await cubeIds(id)).forEach((x) => ids.add(x));
-console.log(`Pool source : ${ids.size} cartes uniques (${SOURCE_CUBES.join(", ")})`);
+// ── Assemblage (avec provenance : id → libellés de sources) ──
+const srcMap = new Map();
+for (const id of SOURCE_CUBES) {
+  for (const cardId of await cubeIds(id)) {
+    if (!srcMap.has(cardId)) srcMap.set(cardId, []);
+    const label = SOURCE_LABEL[id] || id;
+    if (!srcMap.get(cardId).includes(label)) srcMap.get(cardId).push(label);
+  }
+}
+const ids = [...srcMap.keys()];
+console.log(`Pool source : ${ids.length} cartes uniques (${SOURCE_CUBES.join(", ")})`);
 
-const cards = await fetchCards([...ids]);
+const cards = await fetchCards(ids);
 const pool = cards.map((c) => ({
   id: c.id,
   name: c.name,
   img: c.card_images?.[0]?.image_url_small || c.card_images?.[0]?.image_url,
   imgBig: c.card_images?.[0]?.image_url,
   frameType: c.frameType,
+  src: srcMap.get(c.id) || [],
   candidates: computeTags(c),
 }));
 

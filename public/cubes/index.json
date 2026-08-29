@@ -82,5 +82,17 @@
     "name": "Extra Deck générique (Synchro/Xyz)",
     "desc": "Synchros & Xyz jouables avec du matériel générique (sans archétype).",
     "count": 84
+  },
+  {
+    "id": "generic-fields",
+    "name": "Terrains génériques",
+    "desc": "Magies de Terrain par attribut et effets de terrain universels.",
+    "count": 17
+  },
+  {
+    "id": "generic-normals",
+    "name": "Monstres Normaux génériques",
+    "desc": "Vanillas beaters et matériel de sacrifice, tous attributs/types.",
+    "count": 22
   }
 ]

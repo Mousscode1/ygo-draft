@@ -6,7 +6,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC } from "./staples.mjs";
+import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC, GENERIC_FIELDS, GENERIC_NORMALS } from "./staples.mjs";
 
 const API = "https://db.ygoprodeck.com/api/v7";
 const OUT = join(fileURLToPath(new URL("..", import.meta.url)), "public", "cubes");
@@ -59,6 +59,12 @@ const CUBES = [
   { id: "generic-extra", name: "Extra Deck générique (Synchro/Xyz)",
     desc: "Synchros & Xyz jouables avec du matériel générique (sans archétype).",
     cardNames: EXTRA_GENERIC },
+  { id: "generic-fields", name: "Terrains génériques",
+    desc: "Magies de Terrain par attribut et effets de terrain universels.",
+    cardNames: GENERIC_FIELDS },
+  { id: "generic-normals", name: "Monstres Normaux génériques",
+    desc: "Vanillas beaters et matériel de sacrifice, tous attributs/types.",
+    cardNames: GENERIC_NORMALS },
 ];
 
 async function setIds(setName) {

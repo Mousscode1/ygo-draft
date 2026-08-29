@@ -135,3 +135,20 @@ export const EXTRA_GENERIC = [
   "Number 66: Master Key Beetle", "Bujintei Tsukuyomi", "Dark Rebellion Xyz Dragon",
   "Number 38: Hope Harbinger Dragon Titanic Galaxy",
 ];
+
+// Terrains génériques (boost par ATTRIBUT ou effets de terrain universels).
+export const GENERIC_FIELDS = [
+  "Molten Destruction", "A Legendary Ocean", "Umiiruka", "Umi", "Mountain", "Sogen", "Yami",
+  "Forest", "Wasteland", "Rising Air Current", "Gaia Power", "Luminous Spark", "Mystic Plasma Zone",
+  "Chorus of Sanctuary", "Field Barrier", "Necrovalley", "Pandemonium",
+];
+
+// Monstres Normaux (vanilla) génériques — beaters et matériel de sacrifice
+// jouables dans n'importe quel deck (attributs/types variés).
+export const GENERIC_NORMALS = [
+  "Alexandrite Dragon", "Luster Dragon", "Luster Dragon #2", "Gemini Elf", "7 Colored Fish",
+  "Neo the Magic Swordsman", "Giant Red Seasnake", "Uraby", "Master Kyonshee", "Summoned Skull",
+  "Blue-Eyes White Dragon", "Dark Magician", "Red-Eyes Black Dragon", "Battle Ox",
+  "La Jinn the Mystical Genie of the Lamp", "Giant Soldier of Stone", "Mystical Elf", "Ansatsu",
+  "Rogue Doll", "Beaver Warrior", "Skull Red Bird", "Cyber-Tech Alligator",
+];

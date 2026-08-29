@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=12";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=12";
+import { api } from "./api.js?v=13";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=13";
 
 // ============================================================
 //  Helpers DOM
@@ -160,7 +160,7 @@ if (!coarse) {
   // Tactile : zoom aussi pour les cartes non-jouables (deckbuilder, réserve) rendues en .card-img brut.
   document.addEventListener("click", (e) => {
     const img = e.target.closest(".card-img");
-    if (!img || img.closest(".card-btn, .blind-card")) return; // gérés ailleurs
+    if (!img || img.closest(".card-btn, .blind-card, .pool-card")) return; // gérés ailleurs
     // Session navigable sur toutes les cartes .card-img du même conteneur.
     const container = img.closest(".mini-grid, .pack-grid") || img.parentElement;
     const imgs = [...container.querySelectorAll(".card-img")].filter((im) => !im.closest(".card-btn"));
@@ -1097,29 +1097,39 @@ async function renderBlindPoolEditor(backFn) {
       el("span", { class: "pool-name" }, c.name));
     return n;
   };
-  // --- filtre par catégorie (nature + sous-type) ---
-  let activeCat = "";
+  // --- filtres : catégorie (nature/sous-type) + source (cube d'origine) ---
+  let activeCat = "", activeSrc = "";
   const CAT_ORDER = ["Monstre", "Magie", "Piège", "Vanilla", "Tuner", "Rituel", "Fusion", "Synchro", "Xyz", "Link",
     "Pendule", "Flip", "Spirit", "Union", "Gemini", "Toon",
     "Piège Normal", "Piège Continu", "Piège-Contre",
     "Magie Normale", "Magie Continue", "Magie d'Équipement", "Magie de Terrain", "Magie Jeu-Rapide", "Magie Rituelle"];
-  const present = new Set(pool.flatMap((c) => c.cats || []));
-  const cats = CAT_ORDER.filter((c) => present.has(c));
+  const SRC_ORDER = ["Battle Pack 1", "Battle Pack 2", "Battle Pack 3", "Staples Monstres", "Staples Magies",
+    "Staples Pièges", "Extra générique", "Terrains", "Normaux"];
+  const presentCats = new Set(pool.flatMap((c) => c.cats || []));
+  const presentSrc = new Set(pool.flatMap((c) => c.src || []));
+  const cats = CAT_ORDER.filter((c) => presentCats.has(c));
+  const srcs = SRC_ORDER.filter((s) => presentSrc.has(s));
   const catBar = el("div", { class: "chip-row pool-filter" });
-  const drawList = () => {
+  const srcBar = el("div", { class: "chip-row pool-filter" });
+  const filtered = () => {
     const q = search.value.trim().toLowerCase();
-    const list = pool.filter((c) =>
+    return pool.filter((c) =>
       (!q || c.name.toLowerCase().includes(q)) &&
-      (!activeCat || (c.cats || []).includes(activeCat)));
-    grid.replaceChildren(...list.map(cardNode));
-    [...catBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.cat === activeCat));
+      (!activeCat || (c.cats || []).includes(activeCat)) &&
+      (!activeSrc || (c.src || []).includes(activeSrc)));
   };
-  const catChip = (val, label) => {
-    const b = el("button", { class: "chip", onclick: () => { activeCat = val; drawList(); } }, label);
-    b.dataset.cat = val;
+  const drawList = () => {
+    grid.replaceChildren(...filtered().map(cardNode));
+    [...catBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeCat));
+    [...srcBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeSrc));
+  };
+  const chip = (val, label, set) => {
+    const b = el("button", { class: "chip", onclick: () => { set(val); drawList(); } }, label);
+    b.dataset.v = val;
     return b;
   };
-  catBar.append(catChip("", "Toutes"), ...cats.map((c) => catChip(c, c)));
+  catBar.append(chip("", "Toutes", (v) => (activeCat = v)), ...cats.map((c) => chip(c, c, (v) => (activeCat = v))));
+  srcBar.append(chip("", "Toutes", (v) => (activeSrc = v)), ...srcs.map((s) => chip(s, s, (v) => (activeSrc = v))));
   search.addEventListener("input", drawList);
   updateCounter(); drawList();
 
@@ -1160,10 +1170,10 @@ async function renderBlindPoolEditor(backFn) {
     el("div", { class: "row spread" },
       el("h2", {}, "🃏 Pool Blind Draft"),
       el("button", { onclick: backFn }, "← Retour (annuler)")),
-    el("p", { class: "muted small" }, "Clique une carte pour l'exclure/l'inclure. Les cartes grisées ne seront pas dans le draft."),
+    el("p", { class: "muted small" }, "Clique une carte pour l'exclure/l'inclure. Les cartes grisées ne seront pas dans le draft. Les boutons ci-dessous agissent sur l'affichage filtré courant."),
     el("div", { class: "row" }, counter,
-      el("button", { onclick: () => { pool.forEach((c) => kept.add(c.id)); updateCounter(); drawList(); } }, "Tout inclure"),
-      el("button", { onclick: () => { kept.clear(); updateCounter(); drawList(); } }, "Tout exclure")),
+      el("button", { onclick: () => { filtered().forEach((c) => kept.add(c.id)); updateCounter(); drawList(); } }, "➕ Inclure l'affichage"),
+      el("button", { onclick: () => { filtered().forEach((c) => kept.delete(c.id)); updateCounter(); drawList(); } }, "➖ Exclure l'affichage")),
     el("fieldset", { class: "presets" },
       el("label", {}, "💾 Pools de cartes sauvegardés"),
       el("div", { class: "row" }, presetSel, loadBtn, delBtn),
@@ -1171,6 +1181,8 @@ async function renderBlindPoolEditor(backFn) {
     search,
     el("p", { class: "muted small" }, "Filtrer par catégorie :"),
     catBar,
+    el("p", { class: "muted small" }, "Filtrer par source :"),
+    srcBar,
     el("div", { class: "row" }, el("button", { class: "primary", onclick: validate }, "✅ Valider ce pool")),
     grid));
 }
