@@ -152,3 +152,32 @@ export const GENERIC_NORMALS = [
   "La Jinn the Mystical Genie of the Lamp", "Giant Soldier of Stone", "Mystical Elf", "Ansatsu",
   "Rogue Doll", "Beaver Warrior", "Skull Red Bird", "Cyber-Tech Alligator",
 ];
+
+// Classiques génériques des ères DM / GX / 5D's ABSENTS des Battle Packs.
+export const CLASSIC_EXTRAS = [
+  // DM — monstres
+  "Don Zaloog", "Tsukuyomi", "Fiber Jar", "Morphing Jar #2", "Reflect Bounder", "Skilled Dark Magician",
+  "Marauding Captain", "Gearfried the Iron Knight", "Firewing Pegasus", "Mad Sword Beast", "Yata-Garasu",
+  "Fenrir", "Newdoria", "Aussa the Earth Charmer", "Hiita the Fire Charmer", "Spirit of Flames",
+  "Gyaku-Gire Panda", "Amazoness Swords Woman", "Sonic Duck", "Hane-Hane", "Dream Clown", "Cannon Soldier",
+  "Catapult Turtle", "Lava Golem", "Grand Tiki Elder", "Kaiser Sea Horse", "Mystical Beast of Serket",
+  "The Legendary Fisherman", "Gigantes", "Green Baboon, Defender of the Forest", "D.D. Survivor",
+  // DM — magies
+  "Delinquent Duo", "Confiscation", "The Forceful Sentry", "Mystik Wok", "Messenger of Peace", "Metalmorph",
+  "Black Pendant", "Premature Return", "Emblem of Dragon Destroyer", "Stray Lambs",
+  // DM — pièges
+  "Imperial Order", "Royal Command", "Enchanted Javelin",
+  // GX — monstres
+  "Cyber-Stein", "Manju of the Ten Thousand Hands", "Sonic Bird", "Zombie Master", "Il Blud", "Goblin Zombie",
+  "Golem Sentry", "Elemental HERO Stratos", "Destiny HERO - Malicious", "Destiny HERO - Disk Commander",
+  "Honest", "Wulf, Lightsworn Beast", "Judgment Dragon", "Volcanic Shell", "Gravekeeper's Spy",
+  "Gravekeeper's Commandant",
+  // GX — magies
+  "Emergency Teleport", "Destiny Draw", "Charge of the Light Brigade", "Solar Recharge", "Overload Fusion",
+  "Parallel World Fusion", "Cold Wave", "Gemini Spark",
+  // GX — pièges
+  "Trap Dustshoot", "Beckoning Light",
+  // 5D's
+  "Quickdraw Synchron", "Nitro Synchron", "Turbo Synchron", "Tytannial, Princess of Camellias",
+  "One for One", "Symbol of Heritage", "Deck Devastation Virus",
+];

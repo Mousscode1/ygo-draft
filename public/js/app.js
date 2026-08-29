@@ -1,5 +1,5 @@
-import { api } from "./api.js?v=13";
-import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=13";
+import { api } from "./api.js?v=14";
+import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
 //  Helpers DOM
@@ -1104,7 +1104,7 @@ async function renderBlindPoolEditor(backFn) {
     "Piège Normal", "Piège Continu", "Piège-Contre",
     "Magie Normale", "Magie Continue", "Magie d'Équipement", "Magie de Terrain", "Magie Jeu-Rapide", "Magie Rituelle"];
   const SRC_ORDER = ["Battle Pack 1", "Battle Pack 2", "Battle Pack 3", "Staples Monstres", "Staples Magies",
-    "Staples Pièges", "Extra générique", "Terrains", "Normaux"];
+    "Staples Pièges", "Extra générique", "Terrains", "Normaux", "Classiques hors BP"];
   const presentCats = new Set(pool.flatMap((c) => c.cats || []));
   const presentSrc = new Set(pool.flatMap((c) => c.src || []));
   const cats = CAT_ORDER.filter((c) => presentCats.has(c));

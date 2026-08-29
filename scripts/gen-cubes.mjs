@@ -6,7 +6,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC, GENERIC_FIELDS, GENERIC_NORMALS } from "./staples.mjs";
+import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC, GENERIC_FIELDS, GENERIC_NORMALS, CLASSIC_EXTRAS } from "./staples.mjs";
 
 const API = "https://db.ygoprodeck.com/api/v7";
 const OUT = join(fileURLToPath(new URL("..", import.meta.url)), "public", "cubes");
@@ -65,6 +65,9 @@ const CUBES = [
   { id: "generic-normals", name: "Monstres Normaux génériques",
     desc: "Vanillas beaters et matériel de sacrifice, tous attributs/types.",
     cardNames: GENERIC_NORMALS },
+  { id: "classics-nobp", name: "Classiques hors Battle Pack (DM/GX/5D's)",
+    desc: "Cartes emblématiques génériques des ères DM/GX/5D's absentes des Battle Packs.",
+    cardNames: CLASSIC_EXTRAS },
 ];
 
 async function setIds(setName) {
