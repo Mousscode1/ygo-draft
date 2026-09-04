@@ -180,4 +180,18 @@ export const CLASSIC_EXTRAS = [
   // 5D's
   "Quickdraw Synchron", "Nitro Synchron", "Turbo Synchron", "Tytannial, Princess of Camellias",
   "One for One", "Symbol of Heritage", "Deck Devastation Virus",
+  // ── Ajouts vague 2 ──
+  // DM — monstres
+  "Injection Fairy Lily", "Twin-Headed Behemoth", "Sinister Serpent", "Exarion Universe",
+  "King Tiger Wanghu", "Des Lacooda", "Guardian Sphinx", "Legendary Jujitsu Master",
+  "Enraged Battle Ox", "Buster Blader", "Dark Magician Girl", "Jinzo - Returner",
+  // GX — monstres
+  "Ancient Gear Golem", "Ancient Gear Beast", "Green Gadget", "Red Gadget", "Yellow Gadget",
+  "Chimeratech Fortress Dragon", "Cyber Valley", "Elemental HERO Neos Alius",
+  // 5D's — monstres
+  "Genex Ally Birdman", "Chaos-End Master", "Gravekeeper's Descendant",
+  // Magies
+  "My Body as a Shield", "Fires of Doomsday", "A Feather of the Phoenix", "Burden of the Mighty",
+  // Pièges
+  "Eradicator Epidemic Virus", "Crush Card Virus",
 ];

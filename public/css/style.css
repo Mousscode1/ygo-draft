@@ -328,6 +328,13 @@ button.glow { animation: glowpulse 1.1s ease-in-out infinite; }
 .rod-panel { border-color: #d4a017; }
 .rod-panel .mini-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
 
+.reward-panel { border-color: #7b52d4; background: #1f1830;
+  box-shadow: 0 0 0 1px #7b52d4, 0 0 18px -6px #a06bff; }
+.reward-panel h3 { color: #c8a8ff; }
+.reward-block { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #4a3b6e; }
+.reward-block:first-of-type { border-top: 0; }
+.reward-panel .mini-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+
 .mil-badge { position: absolute; top: 6px; left: 6px; z-index: 2;
   background: linear-gradient(135deg, #ffe08a, #d4a017); color: #2a1e00;
   font-weight: 800; font-size: .72rem; border-radius: 999px; padding: 2px 8px;

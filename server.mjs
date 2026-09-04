@@ -20,6 +20,9 @@ try {
 // Fréquence globale de chaque tag (pondération inverse : les tags rares sortent plus).
 const BLIND_FREQ = new Map();
 for (const c of BLIND_POOL) for (const t of c.candidates) BLIND_FREQ.set(t.tag, (BLIND_FREQ.get(t.tag) || 0) + 1);
+// Type/Attribut « en clair » par carte (monstres) pour les bonus de consistance.
+const BLIND_META = new Map();
+for (const c of BLIND_POOL) BLIND_META.set(c.id, { race: c.race || null, attr: c.attr || null });
 
 // ============================================================
 //  Cache cartes (passcode -> carte, setName -> cartes du set)
@@ -343,12 +346,62 @@ class BlindDraft {
     this.totalRounds = this.packsN;
     this.round = 0;
     this.pickNumber = 1;
+    this.consistency = !!config.consistency; // bonus « 3 du même Type/Attribut »
+    this.rwId = 0;
     this.seats = playerIds.map((id, i) => ({
       id, pool: [], hand: this.packsBySeat[i][0],
       charges: { eye: 0, rod: 0, puzzle: 0 }, revealed: new Set(),
+      rewards: [], conTiers: { race: {}, attr: {} }, // paliers de consistance déjà récompensés
     }));
     this.pending = playerIds.map(() => null);
     this.blocked = new Map(); // slot -> pid qui ne peut pas la prendre à son prochain tour
+  }
+  // Bonus de consistance : à chaque multiple de 3 monstres d'un même Type (ou
+  // Attribut) dans sa réserve, le joueur reçoit un choix entre 3 monstres de ce
+  // même Type/Attribut. Récompense unique par palier franchi.
+  grantConsistency(i) {
+    if (!this.consistency) return;
+    const seat = this.seats[i];
+    const counts = { race: {}, attr: {} };
+    for (const c of seat.pool) {
+      const m = BLIND_META.get(c.id);
+      if (!m || !m.race) continue; // monstres uniquement
+      counts.race[m.race] = (counts.race[m.race] || 0) + 1;
+      if (m.attr) counts.attr[m.attr] = (counts.attr[m.attr] || 0) + 1;
+    }
+    for (const kind of ["race", "attr"]) {
+      for (const [key, n] of Object.entries(counts[kind])) {
+        const tiers = Math.floor(n / 3);
+        const got = seat.conTiers[kind][key] || 0;
+        for (let tier = got + 1; tier <= tiers; tier++) this.makeReward(i, kind, key);
+        seat.conTiers[kind][key] = Math.max(got, tiers);
+      }
+    }
+  }
+  makeReward(i, kind, key) {
+    const cands = this.cardPool.filter((c) => {
+      const m = BLIND_META.get(c.id);
+      if (!m || !m.race) return false;
+      return kind === "race" ? m.race === key : m.attr === key;
+    });
+    if (!cands.length) return;
+    const options = shuffle([...cands]).slice(0, 3).map((c) => ({
+      id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+    }));
+    this.seats[i].rewards.push({ id: "rw" + this.rwId++, kind, key, options });
+  }
+  claimReward(pid, rewardId, cardId) {
+    const i = this.idx(pid);
+    const seat = this.seats[i];
+    if (!seat) return false;
+    const ri = seat.rewards.findIndex((r) => r.id === rewardId);
+    if (ri < 0) return false;
+    const opt = seat.rewards[ri].options.find((o) => o.id === cardId);
+    if (!opt) return false;
+    seat.pool.push({ id: opt.id, name: opt.name, img: opt.img, imgBig: opt.imgBig, frameType: opt.frameType });
+    seat.rewards.splice(ri, 1);
+    this.grantConsistency(i); // la carte gagnée peut compléter un autre palier
+    return true;
   }
   idx(pid) { return this.seats.findIndex((s) => s.id === pid); }
   neighbor(i) { const n = this.seats.length; return this.round % 2 === 0 ? (i + 1) % n : (i - 1 + n) % n; }
@@ -370,6 +423,7 @@ class BlindDraft {
     // un blocage visant ce joueur n'expire que s'il a vraiment eu la carte bloquée
     // en main ce tour-ci (il l'a « esquivée ») — sinon il attend l'arrivée du booster.
     for (const [sl, p] of [...this.blocked]) if (p === pid && handSlots.includes(sl)) this.blocked.delete(sl);
+    this.grantConsistency(i);
     this.advance();
     return true;
   }
@@ -428,6 +482,7 @@ class BlindDraft {
     const rep = rnd(exact.length ? exact : (same.length ? same : pool));
     target.pool.push({ id: rep.id, name: rep.name, img: rep.img, imgBig: rep.imgBig, frameType: rep.frameType });
     seat.charges.rod--;
+    this.grantConsistency(this.idx(pid)); // la carte volée peut compléter un palier
     return true;
   }
   // Puzzle : bloque 1 carte du booster courant pour le prochain tour du voisin
@@ -469,6 +524,8 @@ class BlindDraft {
         revealed: seat?.revealed.has(s.slot) ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
       })),
       myPool: seat?.pool || [],
+      consistency: this.consistency,
+      rewards: seat?.rewards || [],
     };
     // Pour la Baguette : les 5 derniers choix des adversaires (révélés pour viser).
     if (seat && seat.charges.rod > 0 && this.seats.length > 1) {
@@ -664,6 +721,10 @@ const server = createServer(async (req, res) => {
       }
       if (path === "/api/blind/puzzle") { // Puzzle : blocage
         if (l.draft && l.config.mode === "blind") l.draft.usePuzzle(body.playerId, body.slot);
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/reward") { // Bonus consistance : choix d'un monstre
+        if (l.draft && l.config.mode === "blind") l.draft.claimReward(body.playerId, body.rewardId, body.cardId);
         return send(res, 200, { ok: true });
       }
       if (path === "/api/state") {

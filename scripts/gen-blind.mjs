@@ -17,6 +17,17 @@ const CUBES = join(ROOT, "public", "cubes");
 const OUT_DIR = join(ROOT, "data");
 const API = "https://db.ygoprodeck.com/api/v7";
 
+// Maps FR partagées (pour Type/Attribut « en clair », utilisés par les bonus de
+// consistance côté serveur — indépendants des tags aléatoires).
+const ATTR_FR_MAP = { light: "LUMIÈRE", dark: "TÉNÈBRES", water: "EAU", fire: "FEU", earth: "TERRE", wind: "VENT", divine: "DIVIN" };
+const RACE_FR_MAP = {
+  "beast-warrior": "Bête-Guerrier", "winged beast": "Bête-Ailée", "sea serpent": "Serpent-de-Mer",
+  dragon: "Dragon", spellcaster: "Magicien", warrior: "Guerrier", machine: "Machine", fiend: "Démon",
+  zombie: "Zombie", beast: "Bête", aqua: "Aqua", fish: "Poisson", reptile: "Reptile", insect: "Insecte",
+  plant: "Plante", rock: "Roche", thunder: "Tonnerre", pyro: "Pyro", fairy: "Elfe", dinosaur: "Dinosaure",
+  psychic: "Psychique", wyrm: "Wyrm", cyberse: "Cyberse", illusion: "Illusion",
+};
+
 // Sources du pool Blind Draft : Battle Packs + staples (Monstres/Magies/Pièges)
 // + Extra Deck générique + Terrains génériques + Monstres Normaux génériques.
 const SOURCE_CUBES = [
@@ -231,15 +242,23 @@ const ids = [...srcMap.keys()];
 console.log(`Pool source : ${ids.length} cartes uniques (${SOURCE_CUBES.join(", ")})`);
 
 const cards = await fetchCards(ids);
-const pool = cards.map((c) => ({
-  id: c.id,
-  name: c.name,
-  img: c.card_images?.[0]?.image_url_small || c.card_images?.[0]?.image_url,
-  imgBig: c.card_images?.[0]?.image_url,
-  frameType: c.frameType,
-  src: srcMap.get(c.id) || [],
-  candidates: computeTags(c),
-}));
+const pool = cards.map((c) => {
+  const isMon = !/Spell|Trap/.test(c.type || "");
+  const race = isMon && c.race ? RACE_FR_MAP[c.race.toLowerCase()] || null : null;
+  const attr = isMon && c.attribute ? ATTR_FR_MAP[c.attribute.toLowerCase()] || null : null;
+  return {
+    id: c.id,
+    name: c.name,
+    img: c.card_images?.[0]?.image_url_small || c.card_images?.[0]?.image_url,
+    imgBig: c.card_images?.[0]?.image_url,
+    frameType: c.frameType,
+    src: srcMap.get(c.id) || [],
+    // Type/Attribut « en clair » (monstres uniquement) pour les bonus de consistance.
+    ...(race ? { race } : {}),
+    ...(attr ? { attr } : {}),
+    candidates: computeTags(c),
+  };
+});
 
 await mkdir(OUT_DIR, { recursive: true });
 await writeFile(join(OUT_DIR, "blind-pool.json"), JSON.stringify(pool));

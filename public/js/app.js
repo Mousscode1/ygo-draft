@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=14";
+import { api } from "./api.js?v=15";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -1025,11 +1025,13 @@ function renderBlindSetup(prefillName = "") {
   const eye = numF("% 👁️ Œil — révèle la moitié du booster", S.milPct ?? 12, 0, 100);
   const rod = numF("% 🪄 Baguette — vole une carte adverse", S.rodPct ?? 8, 0, 100);
   const puz = numF("% 🧩 Puzzle — bloque une carte", S.puzzlePct ?? 8, 0, 100);
+  const consI = el("input", { type: "checkbox", ...(S.consistency ? { checked: "" } : {}) });
   const snapshotSetup = () => { blindSetupState = { ...build() }; delete blindSetupState.pool; };
   const build = () => ({
     mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
     milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
+    consistency: consI.checked,
     ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
   const poolStatus = el("p", { class: "muted small" });
@@ -1066,6 +1068,11 @@ function renderBlindSetup(prefillName = "") {
       el("h3", {}, "Taux des pouvoirs Millénium"),
       el("p", { class: "muted small" }, "Pourcentage de cartes portant chaque pouvoir (0 = désactivé)."),
       eye.label, rod.label, puz.label,
+      el("h3", {}, "Bonus de consistance (optionnel)"),
+      el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, consI,
+        el("span", {}, "🎁 Récompenser la consistance")),
+      el("p", { class: "muted small" },
+        "Chaque fois que ta réserve atteint 3 monstres d'un même Type (ou 3 d'un même Attribut), tu choisis 1 monstre parmi 3 du même Type / Attribut."),
       el("h3", {}, "Pool de cartes"),
       poolStatus,
       el("div", { class: "row" },
@@ -1307,6 +1314,21 @@ function renderBlindDraft(snap) {
         }))
     : null;
 
+  // --- bonus de consistance : choix d'un monstre parmi 3 ---
+  const rewardPanel = (b.rewards && b.rewards.length)
+    ? el("div", { class: "panel reward-panel" },
+        el("h3", {}, `🎁 Bonus de consistance (${b.rewards.length} à réclamer)`),
+        ...b.rewards.map((rw) => {
+          const kindLabel = rw.kind === "race" ? `Type ${rw.key}` : `Attribut ${rw.key}`;
+          return el("div", { class: "reward-block" },
+            el("p", { class: "ok small" }, `Tu as réuni 3 monstres — choisis-en 1 de plus (${kindLabel}) :`),
+            el("div", { class: "mini-grid" },
+              ...rw.options.map((c) => cardEl(
+                { id: c.id, name: c.name, img: c.img, imgBig: c.imgBig },
+                () => openZoom(c.imgBig || c.img, c.name, () => doBlindReward(rw.id, c.id), "🎁 Choisir cette carte")))));
+        }))
+    : null;
+
   const mine = el("div", { class: "panel" },
     el("h3", {}, `Ma réserve (${b.myPool.length})`),
     b.myPool.length
@@ -1317,6 +1339,7 @@ function renderBlindDraft(snap) {
     el("div", { class: "panel" },
       el("h2", {}, title),
       banner, hud, hint,
+      rewardPanel,
       rodPanel,
       el("div", { class: "blind-grid" }, ...b.pack.map(blindCard))),
     mine);
@@ -1325,6 +1348,7 @@ function renderBlindDraft(snap) {
 const BONUS_EMOJI = { eye: "👁️", rod: "🪄", puzzle: "🧩" };
 async function doBlindPick(slot) { await api.blindPick(state.code, state.playerId, slot).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindRod(targetPid, index) { blindMode = null; await api.blindRod(state.code, state.playerId, targetPid, index).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
+async function doBlindReward(rewardId, cardId) { await api.blindReward(state.code, state.playerId, rewardId, cardId).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 // re-render local sans attendre le prochain tick
 function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(snapshot); }
 
