@@ -314,6 +314,45 @@ function cardKind(frameType) {
   return "monster";
 }
 
+// ── Mode Boons (rogue-lite) : 1 offre de 3 « boons » à la fin de chaque booster.
+// Choisir une offre donne DIRECTEMENT une carte aléatoire correspondante.
+// Les offres « au choix » (param type/attr) demandent une valeur puis tirent au sort.
+const _hasTag = (c, t) => !!(c.candidates && c.candidates.some((x) => x.tag === t));
+const _anyTag = (c, ...ts) => ts.some((t) => _hasTag(c, t));
+const BOON_CATALOG = [
+  // Monstres
+  { key: "boss", emoji: "🐲", label: "Gros monstre", match: (c) => _anyTag(c, "Boss", "Colosse") },
+  { key: "beater", emoji: "⚔️", label: "Beater agressif", match: (c) => _anyTag(c, "Beater / Aggro", "Gros bras") },
+  { key: "wall", emoji: "🧱", label: "Mur défensif", match: (c) => _hasTag(c, "Mur") },
+  { key: "type", emoji: "🎯", label: "Monstre du Type de ton choix", param: "type", match: (c) => !!BLIND_META.get(c.id)?.race },
+  { key: "attr", emoji: "🌫️", label: "Monstre de l'Attribut de ton choix", param: "attr", match: (c) => !!BLIND_META.get(c.id)?.attr },
+  { key: "handtrap", emoji: "✋", label: "Hand Trap", match: (c) => _hasTag(c, "Hand Trap") },
+  { key: "tuner", emoji: "🔧", label: "Tuner (moteur Synchro)", match: (c) => _hasTag(c, "Tuner") },
+  { key: "synchro", emoji: "🌀", label: "Monstre Synchro (Extra)", match: (c) => _hasTag(c, "Synchro") },
+  { key: "xyz", emoji: "✴️", label: "Monstre Xyz (Extra)", match: (c) => _hasTag(c, "Xyz") },
+  { key: "extender", emoji: "🔄", label: "Extender / Combo", match: (c) => _hasTag(c, "Extender / Combo") },
+  { key: "flip", emoji: "🙈", label: "Monstre à effet Flip", match: (c) => _anyTag(c, "Effet Flip", "Flip") },
+  { key: "gy", emoji: "💀", label: "Effet au Cimetière", match: (c) => _hasTag(c, "Effet au Cimetière") },
+  { key: "recruit", emoji: "🐣", label: "Invocation Spéciale (extender)", match: (c) => _hasTag(c, "Monstre") && _hasTag(c, "Invocation Spéciale") },
+  { key: "vanilla", emoji: "🃏", label: "Monstre Normal (vanilla)", match: (c) => _hasTag(c, "Vanilla") },
+  // Magies
+  { key: "advantage", emoji: "📜", label: "Magie de pioche / recherche", match: (c) => _hasTag(c, "Magie") && _anyTag(c, "Pioche", "Recherche", "Moteur d'avantage") },
+  { key: "smremoval", emoji: "🗡️", label: "Magie de destruction", match: (c) => _hasTag(c, "Magie") && _anyTag(c, "Removal", "Destruction") },
+  { key: "field", emoji: "🌍", label: "Terrain", match: (c) => _hasTag(c, "Magie de Terrain") },
+  { key: "equip", emoji: "⚙️", label: "Magie d'Équipement", match: (c) => _hasTag(c, "Magie d'Équipement") },
+  { key: "quick", emoji: "⚡", label: "Magie Jeu-Rapide", match: (c) => _hasTag(c, "Magie Jeu-Rapide") },
+  { key: "revive", emoji: "♻️", label: "Réanimation", match: (c) => _hasTag(c, "Magie") && _hasTag(c, "Invocation Spéciale") },
+  // Pièges
+  { key: "negator", emoji: "🚫", label: "Négateur (piège)", match: (c) => _hasTag(c, "Piège") && _anyTag(c, "Négateur", "Négation") },
+  { key: "trap", emoji: "🪤", label: "Piège défensif", match: (c) => _hasTag(c, "Piège") && _anyTag(c, "Protection", "Removal", "Destruction") },
+  { key: "floodgate", emoji: "🌊", label: "Floodgate", match: (c) => _hasTag(c, "Floodgate") },
+  // Effets transverses
+  { key: "burn", emoji: "💥", label: "Inflige des dégâts (burn)", match: (c) => _hasTag(c, "Inflige des dégâts") },
+  { key: "bounce", emoji: "🔙", label: "Renvoi en main (bounce)", match: (c) => _hasTag(c, "Renvoi en main") },
+  { key: "banish", emoji: "🕳️", label: "Bannissement", match: (c) => _hasTag(c, "Bannissement") },
+  { key: "control", emoji: "🎭", label: "Vol de contrôle", match: (c) => _hasTag(c, "Vol de contrôle") },
+];
+
 // Vrai draft tournant (« wheel ») : on prend 1 carte, le reste du booster passe
 // au voisin, on reçoit le sien, etc. Certaines cartes portent un bonus Millénium :
 //   - eye (Œil)     : révèle la moitié du booster courant (persistant pour soi)
@@ -347,11 +386,15 @@ class BlindDraft {
     this.round = 0;
     this.pickNumber = 1;
     this.consistency = !!config.consistency; // bonus « 3 du même Type/Attribut »
+    this.boons = !!config.boons;             // mode rogue-lite : 1 boon / booster
     this.rwId = 0;
+    this.boonId = 0;
+    this.boonRound = -1; // dernier round pour lequel les boons ont été distribués
     this.seats = playerIds.map((id, i) => ({
       id, pool: [], hand: this.packsBySeat[i][0],
       charges: { eye: 0, rod: 0, puzzle: 0 }, revealed: new Set(),
       rewards: [], conTiers: { race: {}, attr: {} }, // paliers de consistance déjà récompensés
+      boonOffers: [], // file d'offres de boons à réclamer
     }));
     this.pending = playerIds.map(() => null);
     this.blocked = new Map(); // slot -> pid qui ne peut pas la prendre à son prochain tour
@@ -403,6 +446,38 @@ class BlindDraft {
     this.grantConsistency(i); // la carte gagnée peut compléter un autre palier
     return true;
   }
+  // Mode Boons : distribue 1 offre de 3 boons applicables au siège i.
+  makeBoon(i) {
+    if (!this.boons) return;
+    const applicable = BOON_CATALOG.filter((b) => this.cardPool.some((c) => b.match(c)));
+    if (!applicable.length) return;
+    const offers = shuffle([...applicable]).slice(0, 3).map((b) => {
+      const o = { key: b.key, emoji: b.emoji, label: b.label, param: b.param || null };
+      if (b.param === "type") o.params = [...new Set(this.cardPool.map((c) => BLIND_META.get(c.id)?.race).filter(Boolean))].sort();
+      if (b.param === "attr") o.params = [...new Set(this.cardPool.map((c) => BLIND_META.get(c.id)?.attr).filter(Boolean))].sort();
+      return o;
+    });
+    this.seats[i].boonOffers.push({ id: "bn" + this.boonId++, offers });
+  }
+  claimBoon(pid, boonId, offerKey, param) {
+    const i = this.idx(pid);
+    const seat = this.seats[i];
+    if (!seat) return false;
+    const bi = seat.boonOffers.findIndex((b) => b.id === boonId);
+    if (bi < 0) return false;
+    const offer = seat.boonOffers[bi].offers.find((o) => o.key === offerKey);
+    const def = BOON_CATALOG.find((b) => b.key === offerKey);
+    if (!offer || !def) return false;
+    let pool = this.cardPool.filter((c) => def.match(c));
+    if (offer.param === "type") { if (!param) return false; pool = pool.filter((c) => BLIND_META.get(c.id)?.race === param); }
+    if (offer.param === "attr") { if (!param) return false; pool = pool.filter((c) => BLIND_META.get(c.id)?.attr === param); }
+    if (!pool.length) return false;
+    const card = rnd(pool);
+    seat.pool.push({ id: card.id, name: card.name, img: card.img, imgBig: card.imgBig, frameType: card.frameType });
+    seat.boonOffers.splice(bi, 1);
+    this.grantConsistency(i); // un boon peut aussi compléter un palier de consistance
+    return true;
+  }
   idx(pid) { return this.seats.findIndex((s) => s.id === pid); }
   neighbor(i) { const n = this.seats.length; return this.round % 2 === 0 ? (i + 1) % n : (i - 1 + n) % n; }
   pick(pid, slot) {
@@ -441,10 +516,17 @@ class BlindDraft {
     }
     const handsEmpty = this.seats.every((s) => !s.hand || !s.hand.length);
     const pendingEmpty = this.pending.every((p) => p === null);
-    if (handsEmpty && pendingEmpty && this.round + 1 < this.totalRounds) {
-      this.round++;
-      for (let s = 0; s < this.seats.length; s++) this.seats[s].hand = this.packsBySeat[s][this.round];
-      this.pickNumber = 1;
+    if (handsEmpty && pendingEmpty) {
+      // fin d'un booster → 1 boon par siège (une seule fois par round)
+      if (this.boons && this.boonRound < this.round) {
+        this.boonRound = this.round;
+        for (let s = 0; s < this.seats.length; s++) this.makeBoon(s);
+      }
+      if (this.round + 1 < this.totalRounds) {
+        this.round++;
+        for (let s = 0; s < this.seats.length; s++) this.seats[s].hand = this.packsBySeat[s][this.round];
+        this.pickNumber = 1;
+      }
     } else if (this.seats.every((s) => s.hand !== null)) {
       this.pickNumber++;
     }
@@ -500,8 +582,12 @@ class BlindDraft {
     return true;
   }
   isComplete() {
-    return this.seats.every((s) => !s.hand || !s.hand.length) &&
+    const drafted = this.seats.every((s) => !s.hand || !s.hand.length) &&
       this.pending.every((p) => p === null) && this.round + 1 >= this.totalRounds;
+    if (!drafted) return false;
+    // ne pas terminer tant qu'il reste des choix à faire (bonus consistance / boons)
+    const choicesLeft = this.seats.some((s) => (s.rewards && s.rewards.length) || (s.boonOffers && s.boonOffers.length));
+    return !choicesLeft;
   }
   poolFor(pid) { return this.seats[this.idx(pid)]?.pool || []; }
   stateFor(pid) {
@@ -526,6 +612,8 @@ class BlindDraft {
       myPool: seat?.pool || [],
       consistency: this.consistency,
       rewards: seat?.rewards || [],
+      boons: this.boons,
+      boonOffers: seat?.boonOffers || [],
     };
     // Progression vers les bonus de consistance (compte des Types/Attributs).
     if (this.consistency && seat) {
@@ -738,7 +826,17 @@ const server = createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
       if (path === "/api/blind/reward") { // Bonus consistance : choix d'un monstre
-        if (l.draft && l.config.mode === "blind") l.draft.claimReward(body.playerId, body.rewardId, body.cardId);
+        if (l.draft && l.config.mode === "blind") {
+          l.draft.claimReward(body.playerId, body.rewardId, body.cardId);
+          if (l.draft.isComplete()) l.phase = "deckbuilding";
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/boon") { // Mode Boons : choix d'une offre
+        if (l.draft && l.config.mode === "blind") {
+          l.draft.claimBoon(body.playerId, body.boonId, body.key, body.param);
+          if (l.draft.isComplete()) l.phase = "deckbuilding";
+        }
         return send(res, 200, { ok: true });
       }
       if (path === "/api/state") {

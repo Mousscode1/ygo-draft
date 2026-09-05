@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=15";
+import { api } from "./api.js?v=17";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -1026,12 +1026,13 @@ function renderBlindSetup(prefillName = "") {
   const rod = numF("% 🪄 Baguette — vole une carte adverse", S.rodPct ?? 8, 0, 100);
   const puz = numF("% 🧩 Puzzle — bloque une carte", S.puzzlePct ?? 8, 0, 100);
   const consI = el("input", { type: "checkbox", ...(S.consistency ? { checked: "" } : {}) });
+  const boonsI = el("input", { type: "checkbox", ...(S.boons ? { checked: "" } : {}) });
   const snapshotSetup = () => { blindSetupState = { ...build() }; delete blindSetupState.pool; };
   const build = () => ({
     mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
     milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
-    consistency: consI.checked,
+    consistency: consI.checked, boons: boonsI.checked,
     ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
   const poolStatus = el("p", { class: "muted small" });
@@ -1068,11 +1069,15 @@ function renderBlindSetup(prefillName = "") {
       el("h3", {}, "Taux des pouvoirs Millénium"),
       el("p", { class: "muted small" }, "Pourcentage de cartes portant chaque pouvoir (0 = désactivé)."),
       eye.label, rod.label, puz.label,
-      el("h3", {}, "Bonus de consistance (optionnel)"),
+      el("h3", {}, "Modes bonus (optionnels)"),
       el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, consI,
         el("span", {}, "🎁 Récompenser la consistance")),
       el("p", { class: "muted small" },
         "Chaque fois que ta réserve atteint 3 monstres d'un même Type (ou 3 d'un même Attribut), tu choisis 1 monstre parmi 3 du même Type / Attribut."),
+      el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, boonsI,
+        el("span", {}, "🎲 Mode Boons (rogue-lite)")),
+      el("p", { class: "muted small" },
+        "À la fin de chaque booster, choisis 1 offre parmi 3 (gros monstre, removal, type/attribut au choix…) : une carte correspondante aléatoire rejoint ta réserve."),
       el("h3", {}, "Pool de cartes"),
       poolStatus,
       el("div", { class: "row" },
@@ -1371,6 +1376,22 @@ function renderBlindDraft(snap) {
         }))
     : null;
 
+  // --- mode Boons : choix d'1 offre parmi 3 (fin de booster) ---
+  const boonOfferNode = (boonId, o) => {
+    if (!o.param) return el("button", { class: "boon-offer", onclick: () => doBlindBoon(boonId, o.key) }, `${o.emoji} ${o.label}`);
+    const sel = el("select", {}, el("option", { value: "" }, "— choisir —"),
+      ...(o.params || []).map((p) => el("option", { value: p }, p)));
+    return el("div", { class: "boon-offer param" },
+      el("span", {}, `${o.emoji} ${o.label} :`), sel,
+      el("button", { class: "primary", onclick: () => { if (!sel.value) return showError("Choisis une valeur"); doBlindBoon(boonId, o.key, sel.value); } }, "OK"));
+  };
+  const boonPanel = (b.boons && b.boonOffers && b.boonOffers.length)
+    ? el("div", { class: "panel boon-panel" },
+        el("h3", {}, `🎲 Boon de fin de booster (${b.boonOffers.length})`),
+        el("p", { class: "muted small" }, "Choisis 1 offre : une carte correspondante (aléatoire) rejoint ta réserve."),
+        ...b.boonOffers.map((bo) => el("div", { class: "boon-block" }, ...bo.offers.map((o) => boonOfferNode(bo.id, o)))))
+    : null;
+
   // --- bonus de consistance : choix d'un monstre parmi 3 ---
   const rewardPanel = (b.rewards && b.rewards.length)
     ? el("div", { class: "panel reward-panel" },
@@ -1423,6 +1444,7 @@ function renderBlindDraft(snap) {
     el("div", { class: "panel" },
       el("h2", {}, title),
       banner, hud, hint,
+      boonPanel,
       rewardPanel,
       progPanel,
       rodPanel,
@@ -1434,6 +1456,7 @@ const BONUS_EMOJI = { eye: "👁️", rod: "🪄", puzzle: "🧩" };
 async function doBlindPick(slot) { await api.blindPick(state.code, state.playerId, slot).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindRod(targetPid, index) { blindMode = null; await api.blindRod(state.code, state.playerId, targetPid, index).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindReward(rewardId, cardId) { await api.blindReward(state.code, state.playerId, rewardId, cardId).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
+async function doBlindBoon(boonId, key, param) { await api.blindBoon(state.code, state.playerId, boonId, key, param).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 // re-render local sans attendre le prochain tick
 function rerenderBlind() { lastBlindSig = null; if (snapshot) renderBlindDraft(snapshot); }
 

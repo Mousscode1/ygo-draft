@@ -23,6 +23,7 @@ export const api = {
   blindRod: (code, playerId, targetPid, index) => post("/api/blind/rod", { code, playerId, targetPid, index }),
   blindPuzzle: (code, playerId, slot) => post("/api/blind/puzzle", { code, playerId, slot }),
   blindReward: (code, playerId, rewardId, cardId) => post("/api/blind/reward", { code, playerId, rewardId, cardId }),
+  blindBoon: (code, playerId, boonId, key, param) => post("/api/blind/boon", { code, playerId, boonId, key, param }),
   // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
   blindPoolList: async () => {
     if (!api._blindPool) api._blindPool = (await (await fetch("/api/blind/pool")).json()) || [];
