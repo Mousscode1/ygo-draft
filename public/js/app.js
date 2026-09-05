@@ -1026,13 +1026,14 @@ function renderBlindSetup(prefillName = "") {
   const rod = numF("% 🪄 Baguette — vole une carte adverse", S.rodPct ?? 8, 0, 100);
   const puz = numF("% 🧩 Puzzle — bloque une carte", S.puzzlePct ?? 8, 0, 100);
   const consI = el("input", { type: "checkbox", ...(S.consistency ? { checked: "" } : {}) });
+  const consN = numF("Cartes d'un même Type/Attribut avant bonus", S.consThreshold ?? 3, 2, 12);
   const boonsI = el("input", { type: "checkbox", ...(S.boons ? { checked: "" } : {}) });
   const snapshotSetup = () => { blindSetupState = { ...build() }; delete blindSetupState.pool; };
   const build = () => ({
     mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
     milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
-    consistency: consI.checked, boons: boonsI.checked,
+    consistency: consI.checked, consThreshold: consN.get(), boons: boonsI.checked,
     ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
   const poolStatus = el("p", { class: "muted small" });
@@ -1073,7 +1074,8 @@ function renderBlindSetup(prefillName = "") {
       el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, consI,
         el("span", {}, "🎁 Récompenser la consistance")),
       el("p", { class: "muted small" },
-        "Chaque fois que ta réserve atteint 3 monstres d'un même Type (ou 3 d'un même Attribut), tu choisis 1 monstre parmi 3 du même Type / Attribut."),
+        "Chaque fois que ta réserve atteint N monstres d'un même Type (ou N d'un même Attribut), tu choisis 1 monstre parmi 3 du même Type / Attribut."),
+      consN.label,
       el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, boonsI,
         el("span", {}, "🎲 Mode Boons (rogue-lite)")),
       el("p", { class: "muted small" },
@@ -1399,7 +1401,7 @@ function renderBlindDraft(snap) {
         ...b.rewards.map((rw) => {
           const kindLabel = rw.kind === "race" ? `Type ${rw.key}` : `Attribut ${rw.key}`;
           return el("div", { class: "reward-block" },
-            el("p", { class: "ok small" }, `Tu as réuni 3 monstres — choisis-en 1 de plus (${kindLabel}) :`),
+            el("p", { class: "ok small" }, `Tu as réuni ${b.consThreshold || 3} monstres — choisis-en 1 de plus (${kindLabel}) :`),
             el("div", { class: "mini-grid" },
               ...rw.options.map((c) => cardEl(
                 { id: c.id, name: c.name, img: c.img, imgBig: c.imgBig },
@@ -1409,28 +1411,33 @@ function renderBlindDraft(snap) {
 
   // --- progression vers les bonus de consistance ---
   const ATTR_EMOJI = { "LUMIÈRE": "☀️", "TÉNÈBRES": "🌑", "EAU": "💧", "FEU": "🔥", "TERRE": "⛰️", "VENT": "🌪️", "DIVIN": "✨" };
+  const T = b.consThreshold || 3;
   const conRow = (obj, label, withEmoji) => {
-    const entries = Object.entries(obj || {}).filter(([, n]) => n >= 1).sort((a, c) => c[1] - a[1]);
+    const entries = Object.entries(obj || {}).filter(([, n]) => n >= 1).map(([k, n]) => {
+      const pos = n % T === 0 ? T : n % T;   // remplissage dans le palier courant
+      const ready = n % T === 0;             // palier atteint → bonus (panneau ci-dessus)
+      const near = !ready && pos === T - 1;  // à 1 carte du bonus → mis en avant
+      return { k, n, pos, ready, near };
+    }).sort((a, c) => (c.near - a.near) || (c.n - a.n)); // proches du bonus d'abord
     if (!entries.length) return null;
     return el("div", { class: "con-row" },
       el("span", { class: "con-label" }, label),
-      ...entries.map(([k, n]) => {
-        const pos = n % 3 === 0 ? 3 : n % 3; // remplissage dans le palier courant
-        const ready = n % 3 === 0;           // palier atteint → bonus (dans le panneau ci-dessus)
-        return el("span", { class: "con-chip" + (ready ? " ready" : "") },
+      ...entries.map(({ k, n, pos, ready, near }) =>
+        el("span", { class: "con-chip" + (ready ? " ready" : "") + (near ? " near" : ""),
+            title: near ? "Plus qu'une carte pour le bonus !" : "" },
+          near ? el("span", { class: "con-flag" }, "🔥") : null,
           `${withEmoji ? (ATTR_EMOJI[k] || "") : ""}${k} `, el("strong", {}, String(n)),
-          el("span", { class: "con-bar" }, el("span", { class: "con-fill", style: `width:${(pos / 3) * 100}%` })));
-      }));
+          el("span", { class: "con-bar" }, el("span", { class: "con-fill", style: `width:${(pos / T) * 100}%` })))));
   };
   const progPanel = (b.consistency && b.progress) ? (() => {
     const r = conRow(b.progress.race, "Types", false);
     const a = conRow(b.progress.attr, "Attributs", true);
     if (!r && !a) return el("div", { class: "panel con-panel" },
       el("h3", {}, "🎁 Consistance"),
-      el("p", { class: "muted small" }, "Réunis 3 monstres d'un même Type ou Attribut pour un choix bonus."));
+      el("p", { class: "muted small" }, `Réunis ${T} monstres d'un même Type ou Attribut pour un choix bonus.`));
     return el("div", { class: "panel con-panel" },
       el("h3", {}, "🎁 Progression consistance"),
-      el("p", { class: "muted small" }, "La barre se remplit vers le prochain palier de 3 (Type ou Attribut) = un choix bonus."),
+      el("p", { class: "muted small" }, `La barre se remplit vers le prochain palier de ${T} (Type ou Attribut). 🔥 = plus qu'une carte !`),
       r, a);
   })() : null;
 

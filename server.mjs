@@ -385,7 +385,8 @@ class BlindDraft {
     this.totalRounds = this.packsN;
     this.round = 0;
     this.pickNumber = 1;
-    this.consistency = !!config.consistency; // bonus « 3 du même Type/Attribut »
+    this.consistency = !!config.consistency; // bonus « N du même Type/Attribut »
+    this.conThreshold = Math.max(2, Math.min(config.consThreshold || 3, 12)); // N (défaut 3)
     this.boons = !!config.boons;             // mode rogue-lite : 1 boon / booster
     this.rwId = 0;
     this.boonId = 0;
@@ -412,9 +413,10 @@ class BlindDraft {
       counts.race[m.race] = (counts.race[m.race] || 0) + 1;
       if (m.attr) counts.attr[m.attr] = (counts.attr[m.attr] || 0) + 1;
     }
+    const T = this.conThreshold;
     for (const kind of ["race", "attr"]) {
       for (const [key, n] of Object.entries(counts[kind])) {
-        const tiers = Math.floor(n / 3);
+        const tiers = Math.floor(n / T);
         const got = seat.conTiers[kind][key] || 0;
         for (let tier = got + 1; tier <= tiers; tier++) this.makeReward(i, kind, key);
         seat.conTiers[kind][key] = Math.max(got, tiers);
@@ -611,6 +613,7 @@ class BlindDraft {
       })),
       myPool: seat?.pool || [],
       consistency: this.consistency,
+      consThreshold: this.conThreshold,
       rewards: seat?.rewards || [],
       boons: this.boons,
       boonOffers: seat?.boonOffers || [],
