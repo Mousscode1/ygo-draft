@@ -527,6 +527,17 @@ class BlindDraft {
       consistency: this.consistency,
       rewards: seat?.rewards || [],
     };
+    // Progression vers les bonus de consistance (compte des Types/Attributs).
+    if (this.consistency && seat) {
+      const counts = { race: {}, attr: {} };
+      for (const c of seat.pool) {
+        const m = BLIND_META.get(c.id);
+        if (!m || !m.race) continue;
+        counts.race[m.race] = (counts.race[m.race] || 0) + 1;
+        if (m.attr) counts.attr[m.attr] = (counts.attr[m.attr] || 0) + 1;
+      }
+      out.progress = counts;
+    }
     // Pour la Baguette : les 5 derniers choix des adversaires (révélés pour viser).
     if (seat && seat.charges.rod > 0 && this.seats.length > 1) {
       out.opponents = this.seats.filter((s) => s.id !== pid).map((s) => ({
@@ -637,6 +648,9 @@ const server = createServer(async (req, res) => {
         return send(res, 200, BLIND_POOL.map((c) => ({
           id: c.id, name: c.name, img: c.img, src: c.src || [],
           cats: (c.candidates || []).filter((t) => t.cat === "A" || t.cat === "B").map((t) => t.tag),
+          // tags fonctionnels (mécanique/rôle/contrainte) pour filtrer/retirer facilement
+          roles: (c.candidates || []).filter((t) => ["G", "H", "I"].includes(t.cat)).map((t) => t.tag),
+          type: c.race || null, attr: c.attr || null,
         })));
       }
 

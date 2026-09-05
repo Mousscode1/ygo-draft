@@ -1104,31 +1104,57 @@ async function renderBlindPoolEditor(backFn) {
       el("span", { class: "pool-name" }, c.name));
     return n;
   };
-  // --- filtres : catégorie (nature/sous-type) + source (cube d'origine) ---
-  let activeCat = "", activeSrc = "";
+  // --- filtres : catégorie + rôle/mécanique + type + attribut + source ---
+  let activeCat = "", activeRole = "", activeType = "", activeAttr = "", activeSrc = "";
   const CAT_ORDER = ["Monstre", "Magie", "Piège", "Vanilla", "Tuner", "Rituel", "Fusion", "Synchro", "Xyz", "Link",
     "Pendule", "Flip", "Spirit", "Union", "Gemini", "Toon",
     "Piège Normal", "Piège Continu", "Piège-Contre",
     "Magie Normale", "Magie Continue", "Magie d'Équipement", "Magie de Terrain", "Magie Jeu-Rapide", "Magie Rituelle"];
+  // Tags fonctionnels les plus utiles pour retirer des cartes (floodgate, removal…).
+  const ROLE_ORDER = ["Floodgate", "Removal", "Négateur", "Négation", "Destruction", "Bannissement",
+    "Renvoi en main", "Vol de contrôle", "Restriction adverse", "Hand Trap", "Moteur d'avantage",
+    "Pioche", "Recherche", "Extender / Combo", "Invocation Spéciale", "Protection", "Beater / Aggro",
+    "Inflige des dégâts", "Envoie du Deck au Cimetière", "Sacrifice", "Ciblage",
+    "Coût en LP", "Coût de défausse", "Une fois par tour", "Restriction d'invocation", "Condition de terrain"];
+  const TYPE_ORDER = ["Dragon", "Magicien", "Guerrier", "Bête-Guerrier", "Machine", "Démon", "Zombie", "Bête",
+    "Bête-Ailée", "Aqua", "Poisson", "Serpent-de-Mer", "Reptile", "Insecte", "Plante", "Roche", "Tonnerre",
+    "Pyro", "Elfe", "Dinosaure", "Psychique", "Wyrm", "Cyberse", "Illusion"];
+  const ATTR_ORDER = ["LUMIÈRE", "TÉNÈBRES", "EAU", "FEU", "TERRE", "VENT", "DIVIN"];
   const SRC_ORDER = ["Battle Pack 1", "Battle Pack 2", "Battle Pack 3", "Staples Monstres", "Staples Magies",
     "Staples Pièges", "Extra générique", "Terrains", "Normaux", "Classiques hors BP"];
   const presentCats = new Set(pool.flatMap((c) => c.cats || []));
+  const presentRoles = new Set(pool.flatMap((c) => c.roles || []));
+  const presentTypes = new Set(pool.map((c) => c.type).filter(Boolean));
+  const presentAttrs = new Set(pool.map((c) => c.attr).filter(Boolean));
   const presentSrc = new Set(pool.flatMap((c) => c.src || []));
   const cats = CAT_ORDER.filter((c) => presentCats.has(c));
+  const roles = ROLE_ORDER.filter((r) => presentRoles.has(r));
+  const types = TYPE_ORDER.filter((t) => presentTypes.has(t));
+  const attrs = ATTR_ORDER.filter((a) => presentAttrs.has(a));
   const srcs = SRC_ORDER.filter((s) => presentSrc.has(s));
   const catBar = el("div", { class: "chip-row pool-filter" });
+  const roleBar = el("div", { class: "chip-row pool-filter" });
+  const typeBar = el("div", { class: "chip-row pool-filter" });
+  const attrBar = el("div", { class: "chip-row pool-filter" });
   const srcBar = el("div", { class: "chip-row pool-filter" });
   const filtered = () => {
     const q = search.value.trim().toLowerCase();
     return pool.filter((c) =>
       (!q || c.name.toLowerCase().includes(q)) &&
       (!activeCat || (c.cats || []).includes(activeCat)) &&
+      (!activeRole || (c.roles || []).includes(activeRole)) &&
+      (!activeType || c.type === activeType) &&
+      (!activeAttr || c.attr === activeAttr) &&
       (!activeSrc || (c.src || []).includes(activeSrc)));
   };
   const drawList = () => {
     grid.replaceChildren(...filtered().map(cardNode));
     [...catBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeCat));
+    [...roleBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeRole));
+    [...typeBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeType));
+    [...attrBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeAttr));
     [...srcBar.children].forEach((ch) => ch.classList.toggle("active", ch.dataset.v === activeSrc));
+    updateActionLabels();
   };
   const chip = (val, label, set) => {
     const b = el("button", { class: "chip", onclick: () => { set(val); drawList(); } }, label);
@@ -1136,9 +1162,12 @@ async function renderBlindPoolEditor(backFn) {
     return b;
   };
   catBar.append(chip("", "Toutes", (v) => (activeCat = v)), ...cats.map((c) => chip(c, c, (v) => (activeCat = v))));
+  roleBar.append(chip("", "Tous", (v) => (activeRole = v)), ...roles.map((r) => chip(r, r, (v) => (activeRole = v))));
+  typeBar.append(chip("", "Tous", (v) => (activeType = v)), ...types.map((t) => chip(t, t, (v) => (activeType = v))));
+  attrBar.append(chip("", "Tous", (v) => (activeAttr = v)), ...attrs.map((a) => chip(a, a, (v) => (activeAttr = v))));
   srcBar.append(chip("", "Toutes", (v) => (activeSrc = v)), ...srcs.map((s) => chip(s, s, (v) => (activeSrc = v))));
+  const resetFilters = () => { activeCat = activeRole = activeType = activeAttr = activeSrc = ""; search.value = ""; drawList(); };
   search.addEventListener("input", drawList);
-  updateCounter(); drawList();
 
   // presets de pool (localStorage)
   const presetSel = el("select", {});
@@ -1159,8 +1188,10 @@ async function renderBlindPoolEditor(backFn) {
   const loadBtn = el("button", { onclick: () => {
     const p = loadPoolPresets().find((x) => x.name === presetSel.value);
     if (!p) return showError("Choisis un pool à charger");
-    kept.clear(); p.ids.forEach((id) => kept.add(id)); updateCounter(); drawList();
-    showError(`Pool « ${p.name} » chargé ✅`);
+    kept.clear(); p.ids.forEach((id) => kept.add(id));
+    nameInp.value = p.name; // pré-remplit pour ré-enregistrer facilement le pool modifié
+    updateCounter(); drawList();
+    showError(`Pool « ${p.name} » chargé — modifie puis « Sauvegarder » pour l'écraser`);
   } }, "📥 Charger");
   const delBtn = el("button", { title: "Supprimer", onclick: () => {
     const nm = presetSel.value; if (!nm) return;
@@ -1173,23 +1204,49 @@ async function renderBlindPoolEditor(backFn) {
     backFn();
   };
 
+  // Boutons d'action sur l'affichage filtré (libellés dynamiques avec le nombre).
+  const incBtn = el("button", { onclick: () => { filtered().forEach((c) => kept.add(c.id)); updateCounter(); drawList(); } });
+  const excBtn = el("button", { onclick: () => { filtered().forEach((c) => kept.delete(c.id)); updateCounter(); drawList(); } });
+  function updateActionLabels() {
+    const f = filtered();
+    const shownIn = f.filter((c) => kept.has(c.id)).length;
+    incBtn.textContent = `➕ Inclure les ${f.length - shownIn} exclues affichées`;
+    excBtn.textContent = `➖ Exclure les ${shownIn} incluses affichées`;
+    incBtn.disabled = f.length - shownIn === 0;
+    excBtn.disabled = shownIn === 0;
+  }
+  updateCounter(); drawList(); // premier rendu (définit aussi les libellés d'action)
+
+  const filtersBox = el("details", { class: "pool-filters", open: "" },
+    el("summary", {}, "🔎 Filtres (catégorie · rôle · type · attribut · source)"),
+    el("p", { class: "muted small" }, "Type / Attribut de carte :"),
+    el("div", { class: "row" }, el("span", { class: "flt-lbl" }, "Type"), typeBar),
+    el("div", { class: "row" }, el("span", { class: "flt-lbl" }, "Attribut"), attrBar),
+    el("p", { class: "muted small" }, "Rôle / mécanique (pour retirer floodgates, removal, etc.) :"),
+    roleBar,
+    el("p", { class: "muted small" }, "Catégorie (nature / sous-type) :"),
+    catBar,
+    el("p", { class: "muted small" }, "Source (cube d'origine) :"),
+    srcBar,
+    el("div", { class: "row" }, el("button", { onclick: resetFilters }, "↺ Réinitialiser les filtres")));
+
   app.replaceChildren(el("div", { class: "panel" },
     el("div", { class: "row spread" },
       el("h2", {}, "🃏 Pool Blind Draft"),
       el("button", { onclick: backFn }, "← Retour (annuler)")),
-    el("p", { class: "muted small" }, "Clique une carte pour l'exclure/l'inclure. Les cartes grisées ne seront pas dans le draft. Les boutons ci-dessous agissent sur l'affichage filtré courant."),
-    el("div", { class: "row" }, counter,
-      el("button", { onclick: () => { filtered().forEach((c) => kept.add(c.id)); updateCounter(); drawList(); } }, "➕ Inclure l'affichage"),
-      el("button", { onclick: () => { filtered().forEach((c) => kept.delete(c.id)); updateCounter(); drawList(); } }, "➖ Exclure l'affichage")),
+    el("p", { class: "muted small" },
+      "Clique une carte pour l'inclure/l'exclure (les grisées sont retirées du draft). Filtre puis utilise les boutons « Inclure / Exclure l'affichage » pour agir en masse."),
+    el("div", { class: "row spread pool-toolbar" },
+      el("strong", {}, counter),
+      el("div", { class: "row" }, incBtn, excBtn,
+        el("button", { onclick: () => { pool.forEach((c) => kept.add(c.id)); updateCounter(); drawList(); }, title: "Tout inclure" }, "Tout ✓"),
+        el("button", { onclick: () => { kept.clear(); updateCounter(); drawList(); }, title: "Tout exclure" }, "Tout ✕"))),
     el("fieldset", { class: "presets" },
       el("label", {}, "💾 Pools de cartes sauvegardés"),
       el("div", { class: "row" }, presetSel, loadBtn, delBtn),
       el("div", { class: "row" }, nameInp, saveBtn)),
     search,
-    el("p", { class: "muted small" }, "Filtrer par catégorie :"),
-    catBar,
-    el("p", { class: "muted small" }, "Filtrer par source :"),
-    srcBar,
+    filtersBox,
     el("div", { class: "row" }, el("button", { class: "primary", onclick: validate }, "✅ Valider ce pool")),
     grid));
 }
@@ -1329,6 +1386,33 @@ function renderBlindDraft(snap) {
         }))
     : null;
 
+  // --- progression vers les bonus de consistance ---
+  const ATTR_EMOJI = { "LUMIÈRE": "☀️", "TÉNÈBRES": "🌑", "EAU": "💧", "FEU": "🔥", "TERRE": "⛰️", "VENT": "🌪️", "DIVIN": "✨" };
+  const conRow = (obj, label, withEmoji) => {
+    const entries = Object.entries(obj || {}).filter(([, n]) => n >= 1).sort((a, c) => c[1] - a[1]);
+    if (!entries.length) return null;
+    return el("div", { class: "con-row" },
+      el("span", { class: "con-label" }, label),
+      ...entries.map(([k, n]) => {
+        const pos = n % 3 === 0 ? 3 : n % 3; // remplissage dans le palier courant
+        const ready = n % 3 === 0;           // palier atteint → bonus (dans le panneau ci-dessus)
+        return el("span", { class: "con-chip" + (ready ? " ready" : "") },
+          `${withEmoji ? (ATTR_EMOJI[k] || "") : ""}${k} `, el("strong", {}, String(n)),
+          el("span", { class: "con-bar" }, el("span", { class: "con-fill", style: `width:${(pos / 3) * 100}%` })));
+      }));
+  };
+  const progPanel = (b.consistency && b.progress) ? (() => {
+    const r = conRow(b.progress.race, "Types", false);
+    const a = conRow(b.progress.attr, "Attributs", true);
+    if (!r && !a) return el("div", { class: "panel con-panel" },
+      el("h3", {}, "🎁 Consistance"),
+      el("p", { class: "muted small" }, "Réunis 3 monstres d'un même Type ou Attribut pour un choix bonus."));
+    return el("div", { class: "panel con-panel" },
+      el("h3", {}, "🎁 Progression consistance"),
+      el("p", { class: "muted small" }, "La barre se remplit vers le prochain palier de 3 (Type ou Attribut) = un choix bonus."),
+      r, a);
+  })() : null;
+
   const mine = el("div", { class: "panel" },
     el("h3", {}, `Ma réserve (${b.myPool.length})`),
     b.myPool.length
@@ -1340,6 +1424,7 @@ function renderBlindDraft(snap) {
       el("h2", {}, title),
       banner, hud, hint,
       rewardPanel,
+      progPanel,
       rodPanel,
       el("div", { class: "blind-grid" }, ...b.pack.map(blindCard))),
     mine);
