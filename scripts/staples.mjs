@@ -285,4 +285,51 @@ export const TYPE_ATTR_SUPPORT = [
   "Rock Bombardment", "The Rock Spirit",
   // ── VENT ──
   "Divine Wind of Mist Valley", "Roc from the Valley of Haze",
+
+  // ══ Vague 2 : cartes GÉNÉRIQUES par Type/Attribut (monstres simples + support) ══
+  // Dragon
+  "Masked Dragon", "Troop Dragon", "Cave Dragon", "Spear Dragon", "Armored Lizard", "Koumori Dragon",
+  "Hunter Dragon", "Curse of Dragon", "Luster Dragon #2", "Super Rejuvenation", "Dragon's Gunfire",
+  "Element Dragon", "Alexandrite Dragon",
+  // Guerrier
+  "Warrior Dai Grepher", "D.D. Warrior", "Mataza the Zapper", "Dark Blade", "Gilford the Lightning",
+  "Ninja Grandmaster Sasuke", "Marauding Captain", "Rocket Warrior", "Obnoxious Celtic Guard",
+  // Machine
+  "Proto-Cyber Dragon", "Heavy Mech Support Platform", "Perfect Machine King", "Blowback Dragon",
+  "Barrel Dragon", "Slot Machine", "Cyber Dragon Zwei", "Ancient Gear Soldier",
+  // Magicien
+  "Apprentice Magician", "Blast Magician", "Magical Marionette", "Chaos Command Magician",
+  "Dark Magician of Chaos", "Cosmo Queen", "Kycoo the Ghost Destroyer", "Rapid-Fire Magician",
+  // Démon
+  "Fiend's Sanctuary", "Giant Germ", "Opticlops", "Beast of Talwar", "Skull Knight #2",
+  "Blazing Inpachi", "Zure, Knight of Dark World",
+  // Bête / Bête-Guerrier / Bête-Ailée
+  "Des Koala", "Nimble Musasabi", "Behemoth the King of All Animals", "Battle Ox", "Gazelle the King of Mythical Beasts",
+  "Birdface", "Swift Birdman Joe", "Skull Mariner", "Harpie Lady 1",
+  // Aqua / Poisson / Serpent-de-Mer
+  "Abyss Soldier", "Mermaid Knight", "Amphibian Beast", "Space Mambo", "Aqua Madoor",
+  "Unshaven Angler", "Terrorking Salmon", "7 Colored Fish",
+  // Reptile
+  "Alligator's Sword", "Crawling Dragon", "Sinister Serpent", "Rare Metal Dragon",
+  // Insecte
+  "Basic Insect", "Insect Soldiers of the Sky", "Neo Bug", "Anteatereatingant", "Kuwagata α",
+  "Flying Kamakiri #1", "Girochin Kuwagata",
+  // Plante
+  "Evil Thorn", "Rose Lover", "Twilight Rose Knight", "Wall of Ivy", "Cactus Bouncer", "Nettles",
+  // Roche
+  "Big Shield Gardna", "Guardian Statue", "Stone Statue of the Aztecs", "Golem Sentry", "Sonic Bird",
+  // Tonnerre
+  "Electromagnetic Turtle", "Mahunder", "Pahunder", "Batteryman AA", "The Immortal of Thunder",
+  // Pyro
+  "Great Angus", "Darkfire Soldier #1", "Little Chimera", "Fox Fire", "Hinotama Soul",
+  // Elfe (Fairy)
+  "Dunames Dark Witch", "Kelbek", "Mudora", "Zolga", "Agido", "Neo-Parshath, the Sky Paladin",
+  "The Agent of Judgment - Saturn", "The Agent of Force - Mars", "Shining Abyss",
+  // Dinosaure
+  "Kabazauls", "Two-Headed King Rex", "Black Stego", "Trakodon", "Uraby", "Crawling Dragon #2",
+  // Psychique
+  "Destructotron", "Telekinetic Shocker", "Mind Protector", "Reflect Bounder",
+  // Attribut — support/payoff génériques
+  "Inferno Reckless Summon", "The Big Cattle Drive", "Cost Down", "Burst Stream of Destruction",
+  "Chthonian Alliance", "Element Magician", "Element Soldier", "Element Valkyrie",
 ];

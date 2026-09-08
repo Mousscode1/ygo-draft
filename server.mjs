@@ -743,11 +743,15 @@ const server = createServer(async (req, res) => {
       // cats = nature + sous-type (Monstre/Magie/Piège, Synchro, Xyz, Piège Continu…)
       if (path === "/api/blind/pool" && req.method === "GET") {
         return send(res, 200, BLIND_POOL.map((c) => ({
-          id: c.id, name: c.name, img: c.img, src: c.src || [],
+          id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, src: c.src || [],
           cats: (c.candidates || []).filter((t) => t.cat === "A" || t.cat === "B").map((t) => t.tag),
           // tags fonctionnels (mécanique/rôle/contrainte) pour filtrer/retirer facilement
           roles: (c.candidates || []).filter((t) => ["G", "H", "I"].includes(t.cat)).map((t) => t.tag),
           type: c.race || null, attr: c.attr || null,
+          // Types/Attributs LIÉS (propre au monstre + mentionnés dans l'effet des
+          // magies/pièges) → filtrer par « Zombie » montre aussi les cartes support.
+          linkTypes: [...new Set((c.candidates || []).filter((t) => t.cat === "D").map((t) => t.tag))],
+          linkAttrs: [...new Set((c.candidates || []).filter((t) => t.cat === "C").map((t) => t.tag))],
         })));
       }
 

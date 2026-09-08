@@ -61,10 +61,10 @@ function renderZoom() {
   preview.src = it.src;
   preview.alt = it.name || "";
   previewActions.replaceChildren(
-    it.pick
-      ? el("button", { class: "primary big",
-          onclick: (e) => { e.stopPropagation(); const p = it.pick; hidePreview(); p(); } }, it.pickLabel || "✅ Choisir cette carte")
-      : null);
+    ...(it.pick
+      ? [el("button", { class: "primary big",
+          onclick: (e) => { e.stopPropagation(); const p = it.pick; hidePreview(); p(); } }, it.pickLabel || "✅ Choisir cette carte")]
+      : []));
   const multi = zoomItems.length > 1;
   previewPrev.hidden = previewNext.hidden = !multi;
   previewPrev.disabled = zoomIndex <= 0;
@@ -1107,6 +1107,9 @@ async function renderBlindPoolEditor(backFn) {
   const cardNode = (c) => {
     const n = el("div", { class: "pool-card" + (kept.has(c.id) ? "" : " excluded"), title: c.name,
       onclick: () => { kept.has(c.id) ? kept.delete(c.id) : kept.add(c.id); n.classList.toggle("excluded"); updateCounter(); } },
+      // loupe : voir la carte en grand (lire l'effet) sans (dé)sélectionner
+      el("button", { class: "pool-zoom", title: "Voir la carte (effet)",
+        onclick: (e) => { e.stopPropagation(); openZoom(c.imgBig || c.img, c.name); } }, "🔍"),
       el("img", { class: "card-img", src: c.img, alt: c.name, loading: "lazy", draggable: "false" }),
       el("span", { class: "pool-name" }, c.name));
     return n;
@@ -1131,8 +1134,9 @@ async function renderBlindPoolEditor(backFn) {
     "Staples Pièges", "Extra générique", "Terrains", "Normaux", "Classiques hors BP", "Support Type/Attribut"];
   const presentCats = new Set(pool.flatMap((c) => c.cats || []));
   const presentRoles = new Set(pool.flatMap((c) => c.roles || []));
-  const presentTypes = new Set(pool.map((c) => c.type).filter(Boolean));
-  const presentAttrs = new Set(pool.map((c) => c.attr).filter(Boolean));
+  // types/attributs LIÉS (monstre + support magie/piège) → chips + filtre élargi
+  const presentTypes = new Set(pool.flatMap((c) => c.linkTypes || (c.type ? [c.type] : [])));
+  const presentAttrs = new Set(pool.flatMap((c) => c.linkAttrs || (c.attr ? [c.attr] : [])));
   const presentSrc = new Set(pool.flatMap((c) => c.src || []));
   const cats = CAT_ORDER.filter((c) => presentCats.has(c));
   const roles = ROLE_ORDER.filter((r) => presentRoles.has(r));
@@ -1150,8 +1154,8 @@ async function renderBlindPoolEditor(backFn) {
       (!q || c.name.toLowerCase().includes(q)) &&
       (!activeCat || (c.cats || []).includes(activeCat)) &&
       (!activeRole || (c.roles || []).includes(activeRole)) &&
-      (!activeType || c.type === activeType) &&
-      (!activeAttr || c.attr === activeAttr) &&
+      (!activeType || (c.linkTypes || (c.type ? [c.type] : [])).includes(activeType)) &&
+      (!activeAttr || (c.linkAttrs || (c.attr ? [c.attr] : [])).includes(activeAttr)) &&
       (!activeSrc || (c.src || []).includes(activeSrc)));
   };
   const drawList = () => {
