@@ -424,16 +424,22 @@ class BlindDraft {
     }
   }
   makeReward(i, kind, key) {
-    const cands = this.cardPool.filter((c) => {
+    const isOwn = (c) => {
       const m = BLIND_META.get(c.id);
-      if (!m || !m.race) return false;
-      return kind === "race" ? m.race === key : m.attr === key;
-    });
-    if (!cands.length) return;
-    const options = shuffle([...cands]).slice(0, 3).map((c) => ({
+      return m && (kind === "race" ? m.race === key : m.attr === key);
+    };
+    // support = carte (souvent Magie/Piège) qui MENTIONNE ce Type/Attribut (tag forcé)
+    const isSupport = (c) => !isOwn(c) && (c.candidates || []).some((t) => t.tag === key && t.force);
+    const monsters = this.cardPool.filter(isOwn);
+    const supports = this.cardPool.filter(isSupport);
+    // « de temps en temps » : une carte de SUPPORT du Type/Attribut plutôt que des monstres
+    const useSupport = supports.length > 0 && Math.random() < 0.4;
+    const src = useSupport ? supports : monsters;
+    if (!src.length) return;
+    const options = shuffle([...src]).slice(0, 3).map((c) => ({
       id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
     }));
-    this.seats[i].rewards.push({ id: "rw" + this.rwId++, kind, key, options });
+    this.seats[i].rewards.push({ id: "rw" + this.rwId++, kind, key, mode: useSupport ? "support" : "monster", options });
   }
   claimReward(pid, rewardId, cardId) {
     const i = this.idx(pid);

@@ -100,5 +100,11 @@
     "name": "Classiques hors Battle Pack (DM/GX/5D's)",
     "desc": "Cartes emblématiques génériques des ères DM/GX/5D's absentes des Battle Packs.",
     "count": 106
+  },
+  {
+    "id": "type-attr-support",
+    "name": "Support Types & Attributs",
+    "desc": "Cartes liées à un Type ou un Attribut : recherche, boost, floodgate, payoff.",
+    "count": 229
   }
 ]

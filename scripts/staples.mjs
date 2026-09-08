@@ -195,3 +195,94 @@ export const CLASSIC_EXTRAS = [
   // Pièges
   "Eradicator Epidemic Virus", "Crush Card Virus",
 ];
+
+// Cartes liées à un TYPE ou un ATTRIBUT (support, recherche, boost, floodgate,
+// payoff). Pensées pour nourrir les decks « consistance » et les boons de Type/
+// Attribut. Résolues par nom via l'API (les introuvables sont purgés au gen).
+export const TYPE_ATTR_SUPPORT = [
+  // ── Payoffs / floodgates génériques Type & Attribut ──
+  "Rivalry of Warlords", "Gozen Match", "DNA Surgery", "DNA Transplant", "Solidarity",
+  "Tribe-Infecting Virus", "Burst Breath", "Non Aggression Area", "Xing Zhen Hu",
+  // ── Zombie ──
+  "Book of Life", "Zombie World", "Pyramid of Wonders", "Call of the Mummy", "Mezuki",
+  "Uni-Zombie", "Gozuki", "Shiranui Solitaire", "Necroworld Banshee",
+  "Vampire Lord", "Vampire Genesis", "Red-Eyes Zombie Dragon", "Malevolent Mech - Goku En",
+  "Doomking Balerdroch", "Zombie Power Struggle",
+  // ── Dragon ──
+  "Dragon's Mirror", "Dragon Ravine", "Mausoleum of White", "Cards of Consonance", "Dragon Shrine",
+  "Dragon's Rebirth", "Stamping Destruction", "Divine Dragon Apocralyph", "The White Stone of Legend",
+  "Red-Eyes Darkness Metal Dragon", "Lightpulsar Dragon", "Felgrand Dragon", "Divine Dragon Ragnarok",
+  "The Melody of Awakening Dragon", "Kidmodo Dragon", "Return of the Dragon Lords", "Mound of the Bound Creator",
+  "Interplanetarypurplythorny Dragon", "Chaos Zone",
+  // ── Guerrier ──
+  "The A. Forces", "Divine Sword - Phoenix Blade", "Command Knight", "Warrior Lady of the Wasteland",
+  "Freed the Matchless General", "The Immortal Bushi", "Comrade Swordsman of Landstar", "Turret Warrior",
+  "Field-Commander Rahz", "Heroic Challenger - Extra Sword", "Gemini Summoner", "Marauding Captain",
+  // ── Machine ──
+  "Machine Duplication", "Iron Call", "Machine King", "Machine King Prototype", "Roll Out!",
+  "Commander Covington", "Ancient Gear Fortress", "Cyber Repair Plant",
+  // ── Magicien (Spellcaster) ──
+  "Magical Dimension", "Secret Village of the Spellcasters", "Magician's Circle", "Mystic Box",
+  "Dark Magic Attack", "Magicians Unite", "Spell Power Grasp", "Magical Exemplar",
+  "Diffusion Wave-Motion", "Defender, the Magical Knight", "Skilled White Magician", "Magical Contract Door",
+  // ── Démon (Fiend) ──
+  "Archfiend's Roar", "Falling Down", "Fiend Griefing", "Dark Necrofear", "Dark Ruler Ha Des",
+  "Terrorking Archfiend", "Desrook Archfiend", "Skull Archfiend of Lightning", "Trance Archfiend",
+  "Checkmate",
+  // ── Bête / Bête-Guerrier / Bête-Ailée ──
+  "Beast Soul Swap", "Wild Nature's Release", "Horn of the Unicorn", "Moja",
+  "King of the Beasts", "Kalantosa, Mystical Beast of the Forest", "Gazelle the King of Mythical Beasts",
+  "Manticore of Darkness", "Chakra", "Milus Radiant",
+  "Icarus Attack", "Swallow's Nest", "Sonic Shooter", "Harpie's Pet Dragon",
+  "Roc from the Valley of Haze", "Simorgh, Bird of Divinity", "Cyber Harpie Lady",
+  // ── Aqua / Poisson / Serpent-de-Mer ──
+  "Fish Depth Charge", "Oyster Meister", "Fish and Kicks", "Levia-Dragon - Daedalus", "Star Boy",
+  "Tornado Wall", "Gora Turtle", "Aqua Spirit", "Deep Sea Diva", "Codarus", "Nightmare Penguin",
+  // ── Reptile ──
+  "Snake Rain", "Vennominaga the Deity of Poisonous Snakes", "Vennominon the King of Poisonous Snakes",
+  "Evil Dragon Ananta", "Venom Swamp", "Venom Boa", "Gagagigo", "Cobra Jar",
+  // ── Insecte ──
+  "Insect Barrier", "Insect Imitation", "Verdant Sanctuary", "Pinch Hopper", "Howling Insect",
+  "Insect Queen", "Cocoon of Evolution", "Multiplication of Ants", "Insect Knight", "Doom Dozer",
+  "Chainsaw Insect",
+  // ── Plante ──
+  "Gigaplant", "Black Garden", "Mark of the Rose", "Seed of Deception", "Fragrance Storm",
+  "Cactus Fighter", "Nettles", "Botanical Lion", "World Carrotweight Champion", "Copy Plant",
+  // ── Roche ──
+  "Canyon", "Block Golem", "Golem Dragon", "Stone Statue of the Aztecs", "Hieracosphinx",
+  "Criosphinx", "Megarock Dragon", "Medusa Worm",
+  // ── Tonnerre ──
+  "Recycling Batteries", "Batteryman AA", "Batteryman D", "Thunder Dragon", "Pahunder", "Mahunder",
+  "Denko Sekka", "Bolt Penguin",
+  // ── Pyro ──
+  "Ultimate Baseball Kid", "Flame Ruler", "Rekindling", "Solar Flare Dragon", "Royal Firestorm Guards",
+  "Raging Flame Sprite", "Fire Trooper",
+  // ── Elfe (Fairy) ──
+  "The Sanctuary in the Sky", "Valhalla, Hall of the Fallen", "Cards from the Sky", "Archlord Kristya",
+  "Nova Summoner", "Bountiful Artemis", "Herald of Orange Light", "Athena", "Splendid Venus",
+  "Voltanis the Adjudicator", "Zeradias, Herald of Heaven", "Tethys, Goddess of Light",
+  "The Agent of Creation - Venus", "Master Hyperion",
+  // ── Dinosaure ──
+  "Big Evolution Pill", "Jurassic World", "Fossil Dig", "Babycerasaurus", "Miracle Jurassic Egg",
+  "Super Conductor Tyranno", "Black Tyranno", "Ultimate Tyranno", "Hyper Hammerhead", "Tyranno Infinity",
+  "Gilasaurus", "Survival Instinct", "Frostosaurus", "Sabersaurus",
+  // ── Psychique ──
+  "Psi-Station", "Brain Research Lab", "Telekinetic Power Well", "Serene Psychic Witch", "Mind Master",
+  "Hushed Psychic Cleric", "Psychic Commander", "Master Gig", "Overdrive Teleporter", "Esper Girl",
+  "Silent Psychic Wizard",
+  // ── LUMIÈRE ──
+  "Bright Star Dragon", "Lumina, Lightsworn Summoner", "Soul of Purity and Light", "Light of Intervention",
+  "Dawn Knight", "Hexa Spirit of the Ice Barrier",
+  // ── TÉNÈBRES ──
+  "Dark World Dealings", "Dark Eruption", "Dark Illusion", "Doom Shaman", "Dark Nephthys",
+  "Van'Dalgyon the Dark Dragon Lord", "Dark Horus",
+  // ── EAU ──
+  "Moray of Greed", "Aqua Jet", "Big Wave Small Wave", "Spring of Rebirth", "Water Hazard",
+  "White Night Queen",
+  // ── FEU ──
+  "Backfire", "UFO Turtle", "Firebird",
+  // ── TERRE ──
+  "Rock Bombardment", "The Rock Spirit",
+  // ── VENT ──
+  "Divine Wind of Mist Valley", "Roc from the Valley of Haze",
+];

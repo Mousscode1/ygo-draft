@@ -1128,7 +1128,7 @@ async function renderBlindPoolEditor(backFn) {
     "Pyro", "Elfe", "Dinosaure", "Psychique", "Wyrm", "Cyberse", "Illusion"];
   const ATTR_ORDER = ["LUMIÈRE", "TÉNÈBRES", "EAU", "FEU", "TERRE", "VENT", "DIVIN"];
   const SRC_ORDER = ["Battle Pack 1", "Battle Pack 2", "Battle Pack 3", "Staples Monstres", "Staples Magies",
-    "Staples Pièges", "Extra générique", "Terrains", "Normaux", "Classiques hors BP"];
+    "Staples Pièges", "Extra générique", "Terrains", "Normaux", "Classiques hors BP", "Support Type/Attribut"];
   const presentCats = new Set(pool.flatMap((c) => c.cats || []));
   const presentRoles = new Set(pool.flatMap((c) => c.roles || []));
   const presentTypes = new Set(pool.map((c) => c.type).filter(Boolean));
@@ -1400,8 +1400,11 @@ function renderBlindDraft(snap) {
         el("h3", {}, `🎁 Bonus de consistance (${b.rewards.length} à réclamer)`),
         ...b.rewards.map((rw) => {
           const kindLabel = rw.kind === "race" ? `Type ${rw.key}` : `Attribut ${rw.key}`;
+          const msg = rw.mode === "support"
+            ? `Tu as réuni ${b.consThreshold || 3} monstres ${rw.key} — choisis une carte qui les soutient :`
+            : `Tu as réuni ${b.consThreshold || 3} monstres — choisis-en 1 de plus (${kindLabel}) :`;
           return el("div", { class: "reward-block" },
-            el("p", { class: "ok small" }, `Tu as réuni ${b.consThreshold || 3} monstres — choisis-en 1 de plus (${kindLabel}) :`),
+            el("p", { class: "ok small" }, msg),
             el("div", { class: "mini-grid" },
               ...rw.options.map((c) => cardEl(
                 { id: c.id, name: c.name, img: c.img, imgBig: c.imgBig },

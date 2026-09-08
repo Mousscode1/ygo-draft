@@ -33,14 +33,14 @@ const RACE_FR_MAP = {
 const SOURCE_CUBES = [
   "battle-pack-1", "battle-pack-2", "battle-pack-3",
   "staples-monsters", "staples-spells", "staples-traps",
-  "generic-extra", "generic-fields", "generic-normals", "classics-nobp",
+  "generic-extra", "generic-fields", "generic-normals", "classics-nobp", "type-attr-support",
 ];
 // Libellés courts pour le filtre par source dans l'éditeur de pool.
 const SOURCE_LABEL = {
   "battle-pack-1": "Battle Pack 1", "battle-pack-2": "Battle Pack 2", "battle-pack-3": "Battle Pack 3",
   "staples-monsters": "Staples Monstres", "staples-spells": "Staples Magies", "staples-traps": "Staples Pièges",
   "generic-extra": "Extra générique", "generic-fields": "Terrains", "generic-normals": "Normaux",
-  "classics-nobp": "Classiques hors BP",
+  "classics-nobp": "Classiques hors BP", "type-attr-support": "Support Type/Attribut",
 };
 
 async function cubeIds(id) {
