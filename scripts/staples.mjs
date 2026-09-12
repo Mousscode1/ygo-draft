@@ -332,4 +332,44 @@ export const TYPE_ATTR_SUPPORT = [
   // Attribut — support/payoff génériques
   "Inferno Reckless Summon", "The Big Cattle Drive", "Cost Down", "Burst Stream of Destruction",
   "Chthonian Alliance", "Element Magician", "Element Soldier", "Element Valkyrie",
+
+  // ══ Vague 3 : encore plus de cartes Type/Attribut génériques ══
+  // Attribut — « Spiritual Arts » (tribut d'un monstre d'un attribut) + changeur
+  "Spiritual Fire Art - Kurenai", "Spiritual Water Art - Aoi", "Spiritual Earth Art - Kurogane",
+  "Spiritual Wind Art - Miyabi", "Homunculus the Alchemic Being",
+  // Zombie
+  "Despair from the Dark", "Spirit Caller", "Regenerating Mummy", "Dragon Zombie", "Wandering Mummy",
+  "Zoma the Spirit", "The Lady in Wight",
+  // Dragon
+  "The Dragon Dwelling in the Cave", "Baby Dragon", "Tyhone", "Cockadoodledoo",
+  "Winged Dragon, Guardian of the Fortress #1", "Divine Dragon - Excelion",
+  // Guerrier
+  "Warrior of Zera", "Swordsman of Landstar", "Queen's Knight", "King's Knight", "Jack's Knight",
+  "Silent Swordsman LV3", "Mystic Swordsman LV2",
+  // Machine
+  "Roboyarou", "Robolady", "X-Head Cannon", "Y-Dragon Head", "Z-Metal Tank", "Cyber-Tech Alligator",
+  // Magicien
+  "White Magician Pikeru", "Ebon Magician Curran", "Maha Vailo", "Dark Red Enchanter", "Hannibal Necromancer",
+  // Démon
+  "Lesser Fiend", "Legion the Fiend Jester", "Slate Warrior", "Earthbound Spirit", "Dark Jeroid",
+  // Bête / Bête-Guerrier
+  "Mystic Horseman", "Master of Oz", "Enraged Battle Ox", "Tiger Axe",
+  // Bête-Ailée
+  "Crimson Sunbird", "Niwatori", "Faith Bird", "Skull Red Bird", "Harpie Lady Sisters",
+  // Aqua / Poisson / Serpent-de-Mer
+  "Flying Fish", "Cure Mermaid", "Creeping Doom Manta", "Kairyu-Shin", "Giant Red Seasnake",
+  // Insecte
+  "Hercules Beetle", "Petit Moth", "Great Moth", "Perfectly Ultimate Great Moth",
+  // Plante
+  "Lord Poison", "Arlownay", "Darkworld Thorns", "Griggle",
+  // Roche
+  "Giant Soldier of Stone", "Megarock Dragon", "Golem Dragon",
+  // Tonnerre
+  "Kaminari Attack", "Thunder Nyan Nyan", "Wattaildragon", "Bolt Penguin",
+  // Pyro
+  "Fire Sorcerer", "Inferno", "Flame Dancer", "Flame Manipulator", "Solar Flare Dragon",
+  // Elfe (Fairy)
+  "Hysteric Fairy", "Dancing Fairy", "Shining Friendship", "Happy Lover", "Nimble Angler",
+  // Dinosaure
+  "Sword Arm of Dragon", "Megazowler", "Two-Headed King Rex", "Crawling Dragon #2",
 ];
