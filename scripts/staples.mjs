@@ -372,4 +372,57 @@ export const TYPE_ATTR_SUPPORT = [
   "Hysteric Fairy", "Dancing Fairy", "Shining Friendship", "Happy Lover", "Nimble Angler",
   // Dinosaure
   "Sword Arm of Dragon", "Megazowler", "Two-Headed King Rex", "Crawling Dragon #2",
+
+  // ══ Vague 4 : Rituels + encore du Type/Attribut + génériques ══
+  // ── RITUELS : magies rituelles génériques (moteur/recherche) ──
+  "Advanced Ritual Art", "Preparation of Rites", "Contract with the Abyss", "Chaos Form",
+  "Ritual Foregone", "Ritual Weapon", "Ritual Buster", "Dawn of the Herald",
+  // ── RITUELS : magies rituelles « classiques » ──
+  "Black Luster Ritual", "Black Magic Ritual", "Curse of the Masked Beast", "Contract with the Dark Master",
+  "Hamburger Recipe", "Turtle Oath", "Fortress Whale's Oath", "Zera Ritual", "War-Lion Ritual",
+  "Commencement Dance", "Resurrection of Chakra", "Final Ritual of the Ancients", "Earth Chant",
+  "Revival of Dokurorider", "Garma Sword Oath", "Novox's Prayer",
+  // ── RITUELS : monstres rituels génériques / iconiques ──
+  "Relinquished", "Black Luster Soldier", "Magician of Black Chaos", "The Masked Beast",
+  "Crab Turtle", "Fortress Whale", "Skull Guardian", "Zera the Mant", "Super War-Lion", "Hungry Burger",
+  "Dark Master - Zorc", "Sengenjin", "Reshef the Dark Being", "Aqua Dragon", "Serpent Night Dragon",
+  "Garlandolf, King of Destruction", "Ruin, Queen of Oblivion", "Demise, King of Armageddon",
+  "Divine Grace - Northwemko", "Djinn Releaser of Rituals", "Djinn Presider of Rituals",
+  "Djinn Prognosticator of Rituals", "Dokurorider", "Garma Sword", "Performance of Sword",
+  "Cyber Angel Benten", "Cyber Angel Dakini", "Herald of Perfection",
+  // ── Zombie ──
+  "Vampire's Curse", "Patrician of Darkness", "Vampire Grace", "Vampire Sorcerer", "Shutendoji",
+  "Doomkaiser Dragon", "Revived King Ha Des", "Il Blud",
+  // ── Dragon ──
+  "Kaibaman", "Lord of D.", "The Flute of Summoning Dragon", "Totem Dragon", "Exploder Dragon",
+  "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8", "Divine Dragon Aquabizarre",
+  // ── Guerrier ──
+  "Gearfried the Swordmaster", "Time Wizard", "Reinforcements", "Gilford the Legend",
+  // ── Machine ──
+  "Ancient Gear Gadjiltron Dragon", "Machina Fortress", "Cyber Dragon Core", "Green Gadget",
+  // ── Magicien ──
+  "Endymion, the Master Magician", "Crusader of Endymion", "Magical Citadel of Endymion",
+  "Dark Magician of Chaos",
+  // ── Démon ──
+  "Archfiend General", "Infernalqueen Archfiend", "Imprisoned Queen Archfiend", "Dark Necrofear",
+  // ── Bête / Bête-Guerrier / Bête-Ailée ──
+  "Big Koala", "Des Kangaroo", "Behemoth the King of All Animals", "Naturia Beast",
+  // ── Aqua / Poisson / Serpent-de-Mer ──
+  "Ocean Dragon Lord - Neo-Daedalus", "Deep Diver", "Suijin", "Snowman Eater",
+  // ── Reptile ──
+  "Evil Dragon Ananta", "Vennominaga the Deity of Poisonous Snakes", "Rare Metal Dragon",
+  // ── Insecte ──
+  "Insect Queen", "Metal Armored Bug", "Cross-Sword Beetle",
+  // ── Plante ──
+  "Queen of Thorns", "Tytannial, Princess of Camellias", "Rose Lover",
+  // ── Roche ──
+  "Exxod, Master of The Guard", "Sphinx Teleia", "Andro Sphinx",
+  // ── Tonnerre / Pyro ──
+  "Thunder Dragon", "Batteryman 9-Volt", "Volcanic Doomfire", "Blast Sphere",
+  // ── Elfe (Fairy) ──
+  "The Agent of Mystery - Earth", "Guardian Angel Joan", "Airknight Parshath", "Tethys, Goddess of Light",
+  // ── Dinosaure / Psychique ──
+  "Tyranno Infinity", "Super Conductor Tyranno", "Serene Psychic Witch",
+  // ── Attribut — payoff / support supplémentaires ──
+  "Suijin", "Kazejin", "Sanga of the Thunder", "Guardian of Order", "The Agent of Force - Mars",
 ];
