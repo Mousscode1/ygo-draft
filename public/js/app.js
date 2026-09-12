@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=17";
+import { api } from "./api.js?v=21";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -1025,6 +1025,7 @@ function renderBlindSetup(prefillName = "") {
   const eye = numF("% 👁️ Œil — révèle la moitié du booster", S.milPct ?? 12, 0, 100);
   const rod = numF("% 🪄 Baguette — vole une carte adverse", S.rodPct ?? 8, 0, 100);
   const puz = numF("% 🧩 Puzzle — bloque une carte", S.puzzlePct ?? 8, 0, 100);
+  const neck = numF("% 📿 Collier — révèle un genre (temporaire)", S.neckPct ?? 8, 0, 100);
   const consI = el("input", { type: "checkbox", ...(S.consistency ? { checked: "" } : {}) });
   const consN = numF("Cartes d'un même Type/Attribut avant bonus", S.consThreshold ?? 3, 2, 12);
   const boonsI = el("input", { type: "checkbox", ...(S.boons ? { checked: "" } : {}) });
@@ -1032,7 +1033,7 @@ function renderBlindSetup(prefillName = "") {
   const build = () => ({
     mode: "blind", maxPlayers: 4, timePerPick: 0, name: nameI.value.trim(),
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
-    milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(),
+    milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(), neckPct: neck.get(),
     consistency: consI.checked, consThreshold: consN.get(), boons: boonsI.checked,
     ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
@@ -1069,7 +1070,7 @@ function renderBlindSetup(prefillName = "") {
       el("label", {}, "Difficulté des indices", diff),
       el("h3", {}, "Taux des pouvoirs Millénium"),
       el("p", { class: "muted small" }, "Pourcentage de cartes portant chaque pouvoir (0 = désactivé)."),
-      eye.label, rod.label, puz.label,
+      eye.label, rod.label, puz.label, neck.label,
       el("h3", {}, "Modes bonus (optionnels)"),
       el("label", { style: "display:flex;align-items:center;gap:.5rem;justify-content:flex-start" }, consI,
         el("span", {}, "🎁 Récompenser la consistance")),
@@ -1292,9 +1293,11 @@ function renderBlindDraft(snap) {
   const canEye = active && ch.eye > 0 && b.maxReveal > 0;
   const canRod = active && ch.rod > 0 && (b.opponents?.length > 0);
   const canPuz = active && ch.puzzle > 0 && b.pack.length > 2;
+  const canNeck = active && ch.neck > 0;
   const eyeBtn = powBtn("eye", canEye, `👁️ Œil (${ch.eye})`);
   const rodBtn = powBtn("rod", canRod, `🪄 Baguette (${ch.rod})`);
   const puzBtn = powBtn("puzzle", canPuz, `🧩 Puzzle (${ch.puzzle})`);
+  const neckBtn = powBtn("neck", canNeck, `📿 Collier (${ch.neck})`);
   const confirmEye = blindMode === "eye"
     ? el("button", { class: "primary", disabled: blindSel.size === 0,
         onclick: async () => {
@@ -1303,10 +1306,16 @@ function renderBlindDraft(snap) {
           lastBlindSig = null; tick();
         } }, `Révéler ${blindSel.size}/${b.maxReveal}`)
     : null;
+  // Collier : choix du genre à révéler (temporairement)
+  const neckChooser = blindMode === "neck"
+    ? el("span", { class: "row" },
+        ...[["monster", "Monstres"], ["spell", "Magies"], ["trap", "Pièges"]].map(([k, lbl]) =>
+          el("button", { class: "primary", onclick: () => doBlindNecklace(k) }, lbl)))
+    : null;
 
   const hud = el("div", { class: "row spread blind-hud" },
     el("div", {}, `Booster : `, el("strong", {}, String(b.pack.length)), " carte(s)"),
-    el("div", { class: "row" }, eyeBtn, rodBtn, puzBtn, confirmEye,
+    el("div", { class: "row" }, eyeBtn, rodBtn, puzBtn, neckBtn, confirmEye, neckChooser,
       el("button", { onclick: () => { if (confirm("Quitter la partie Blind Draft ?")) goHome(); } }, "✕ Quitter")));
 
   const hint = blindMode === "eye"
@@ -1315,7 +1324,9 @@ function renderBlindDraft(snap) {
     ? el("p", { class: "ok small" }, "🧩 Choisis une carte à bloquer pour le prochain tour du voisin.")
     : blindMode === "rod"
     ? el("p", { class: "ok small" }, "🪄 Choisis une carte à voler parmi les 5 derniers choix d'un adversaire.")
-    : el("p", { class: "muted small" }, "Cartes face cachée : fie-toi aux étiquettes. Certaines portent un pouvoir Millénium (👁️ 🪄 🧩).");
+    : blindMode === "neck"
+    ? el("p", { class: "ok small" }, "📿 Choisis un genre à révéler dans ce booster (temporaire : caché quand le booster revient).")
+    : el("p", { class: "muted small" }, "Cartes face cachée : fie-toi aux étiquettes. Certaines portent un pouvoir Millénium (👁️ 🪄 🧩 📿).");
 
   // --- barre de confirmation (draft ou blocage puzzle) ---
   const focusBar = (blindFocus != null && active && (blindMode === null || blindMode === "puzzle"))
@@ -1466,9 +1477,10 @@ function renderBlindDraft(snap) {
     mine);
   if (focusBar) app.appendChild(focusBar);
 }
-const BONUS_EMOJI = { eye: "👁️", rod: "🪄", puzzle: "🧩" };
+const BONUS_EMOJI = { eye: "👁️", rod: "🪄", puzzle: "🧩", neck: "📿" };
 async function doBlindPick(slot) { await api.blindPick(state.code, state.playerId, slot).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindRod(targetPid, index) { blindMode = null; await api.blindRod(state.code, state.playerId, targetPid, index).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
+async function doBlindNecklace(kind) { blindMode = null; await api.blindNecklace(state.code, state.playerId, kind).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindReward(rewardId, cardId) { await api.blindReward(state.code, state.playerId, rewardId, cardId).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 async function doBlindBoon(boonId, key, param) { await api.blindBoon(state.code, state.playerId, boonId, key, param).catch((e) => showError(e.message)); lastBlindSig = null; tick(); }
 // re-render local sans attendre le prochain tick
@@ -1522,12 +1534,26 @@ const MIL_PUZZLE_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000
     <circle cx="60" cy="52" r="5.5" fill="#000" stroke="none"/>
   </g>
 </svg>`;
-const BONUS_SVG = { eye: MIL_EYE_SVG, rod: MIL_ROD_SVG, puzzle: MIL_PUZZLE_SVG };
-const BONUS_FILE = { eye: "millenium", rod: "rod", puzzle: "puzzle" };
-const BONUS_LABEL = { eye: "👁️ Œil du Millénium", rod: "🪄 Baguette du Millénium", puzzle: "🧩 Puzzle du Millénium" };
+// Collier du Millénium (torque doré à œil central).
+const MIL_NECK_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="#eab308" stroke-width="8" stroke-linecap="round">
+    <path d="M20 40 C20 92 100 92 100 40"/>
+  </g>
+  <g fill="#eab308" stroke="#6b4e00" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M42 74 h36 l-10 14 h-16 Z"/>
+    <circle cx="60" cy="74" r="12" fill="#f5d020"/>
+    <circle cx="60" cy="74" r="10" fill="#2a1e00" stroke="none"/>
+    <circle cx="60" cy="74" r="3.6" fill="#000" stroke="none"/>
+    <path d="M40 86 c-3 8 -3 14 1 18" fill="none" stroke-width="4" stroke-linecap="round"/>
+    <path d="M80 86 c3 8 3 14 -1 18" fill="none" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>`;
+const BONUS_SVG = { eye: MIL_EYE_SVG, rod: MIL_ROD_SVG, puzzle: MIL_PUZZLE_SVG, neck: MIL_NECK_SVG };
+const BONUS_FILE = { eye: "millenium", rod: "rod", puzzle: "puzzle", neck: "collier" };
+const BONUS_LABEL = { eye: "👁️ Œil du Millénium", rod: "🪄 Baguette du Millénium", puzzle: "🧩 Puzzle du Millénium", neck: "📿 Collier du Millénium" };
 // Cherche public/img/<nom>.{png,jpg,jpeg,webp} ; utilise la 1re image trouvée,
 // sinon repli sur le SVG doré. Test en cascade → 404 minimaux.
-const bonusImgSrc = { eye: null, rod: null, puzzle: null };
+const bonusImgSrc = { eye: null, rod: null, puzzle: null, neck: null };
 function probeBonus(k, exts) {
   if (!exts.length) return;
   const url = `/img/${BONUS_FILE[k]}.${exts[0]}`;

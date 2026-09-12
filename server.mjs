@@ -360,6 +360,8 @@ const BOON_CATALOG = [
 //   - eye (Œil)     : révèle la moitié du booster courant (persistant pour soi)
 //   - rod (Baguette): vole 1 carte parmi les 5 derniers choix d'un adversaire
 //   - puzzle        : bloque 1 carte pour le prochain tour du voisin
+//   - neck (Collier): révèle TOUTES les cartes d'un genre (monstre/magie/piège) du
+//                     booster courant, mais TEMPORAIREMENT (caché quand le booster revient)
 class BlindDraft {
   constructor(config, playerIds) {
     if (!BLIND_POOL.length) throw new Error("Pool Blind Draft vide (data/blind-pool.json manquant).");
@@ -369,7 +371,15 @@ class BlindDraft {
     const pEye = Math.max(0, (config.milPct ?? 12) / 100);
     const pRod = Math.max(0, (config.rodPct ?? 8) / 100);
     const pPuz = Math.max(0, (config.puzzlePct ?? 8) / 100);
-    const rollBonus = () => { const r = Math.random(); if (r < pEye) return "eye"; if (r < pEye + pRod) return "rod"; if (r < pEye + pRod + pPuz) return "puzzle"; return null; };
+    const pNeck = Math.max(0, (config.neckPct ?? 8) / 100);
+    const rollBonus = () => {
+      const r = Math.random();
+      if (r < pEye) return "eye";
+      if (r < pEye + pRod) return "rod";
+      if (r < pEye + pRod + pPuz) return "puzzle";
+      if (r < pEye + pRod + pPuz + pNeck) return "neck";
+      return null;
+    };
     this.packsN = Math.max(1, Math.min(config.packs || 5, 30));
     this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
     // pool limité au sous-ensemble choisi (config.pool = liste d'ids), sinon tout
@@ -395,7 +405,8 @@ class BlindDraft {
     this.boonRound = -1; // dernier round pour lequel les boons ont été distribués
     this.seats = playerIds.map((id, i) => ({
       id, pool: [], hand: this.packsBySeat[i][0],
-      charges: { eye: 0, rod: 0, puzzle: 0 }, revealed: new Set(),
+      charges: { eye: 0, rod: 0, puzzle: 0, neck: 0 },
+      revealed: new Set(), tempReveal: new Set(), // tempReveal = Collier (transitoire)
       rewards: [], conTiers: { race: {}, attr: {} }, // paliers de consistance déjà récompensés
       boonOffers: [], // file d'offres de boons à réclamer
     }));
@@ -504,6 +515,7 @@ class BlindDraft {
     this.blocked.delete(slot);
     const rest = hand;
     this.seats[i].hand = null;
+    this.seats[i].tempReveal.clear(); // Collier : révélation transitoire, effacée à la fin du tour
     this.pending[this.neighbor(i)] = rest.length ? rest : null;
     // un blocage visant ce joueur n'expire que s'il a vraiment eu la carte bloquée
     // en main ce tour-ci (il l'a « esquivée ») — sinon il attend l'arrivée du booster.
@@ -520,6 +532,7 @@ class BlindDraft {
         if (this.seats[s].hand === null && this.pending[s] !== null) {
           this.seats[s].hand = this.pending[s];
           this.pending[s] = null;
+          this.seats[s].tempReveal.clear(); // le Collier ne persiste pas quand un booster arrive
           moved = true;
         }
       }
@@ -553,6 +566,21 @@ class BlindDraft {
       if (seat.hand.some((s) => s.slot === sl) && !seat.revealed.has(sl)) { seat.revealed.add(sl); n++; }
     }
     if (n > 0) seat.charges.eye--;
+    return true;
+  }
+  // Collier : révèle TOUTES les cartes d'un genre (monster/spell/trap) du booster
+  // courant, mais de façon TEMPORAIRE (effacé dès que le booster tourne).
+  useNecklace(pid, kind) {
+    const seat = this.seats[this.idx(pid)];
+    if (!seat || !seat.hand || seat.charges.neck <= 0) return false;
+    if (!["monster", "spell", "trap"].includes(kind)) return false;
+    let n = 0;
+    for (const s of seat.hand) {
+      if (cardKind(s.frameType) === kind && !seat.revealed.has(s.slot) && !seat.tempReveal.has(s.slot)) {
+        seat.tempReveal.add(s.slot); n++;
+      }
+    }
+    if (n > 0) seat.charges.neck--;
     return true;
   }
   // Baguette : vole 1 des 5 dernières cartes d'un adversaire ; il reçoit une carte
@@ -612,12 +640,14 @@ class BlindDraft {
       totalRounds: this.totalRounds,
       pickNumber: this.pickNumber,
       waiting: !hand,
-      charges: seat ? { ...seat.charges } : { eye: 0, rod: 0, puzzle: 0 },
+      charges: seat ? { ...seat.charges } : { eye: 0, rod: 0, puzzle: 0, neck: 0 },
       maxReveal: hand ? Math.max(0, Math.floor(hand.length / 2) - alreadyRevealed) : 0,
       pack: (hand || []).map((s) => ({
         slot: s.slot, tags: s.tags, bonus: s.bonus,
         blocked: this.blocked.get(s.slot) === pid,
-        revealed: seat?.revealed.has(s.slot) ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
+        // révélé par l'Œil (persistant) OU le Collier (transitoire)
+        revealed: seat && (seat.revealed.has(s.slot) || seat.tempReveal.has(s.slot))
+          ? { name: s.name, img: s.img, imgBig: s.imgBig } : null,
       })),
       myPool: seat?.pool || [],
       consistency: this.consistency,
@@ -838,6 +868,10 @@ const server = createServer(async (req, res) => {
       }
       if (path === "/api/blind/puzzle") { // Puzzle : blocage
         if (l.draft && l.config.mode === "blind") l.draft.usePuzzle(body.playerId, body.slot);
+        return send(res, 200, { ok: true });
+      }
+      if (path === "/api/blind/necklace") { // Collier : révèle un genre (temporaire)
+        if (l.draft && l.config.mode === "blind") l.draft.useNecklace(body.playerId, body.kind);
         return send(res, 200, { ok: true });
       }
       if (path === "/api/blind/reward") { // Bonus consistance : choix d'un monstre

@@ -22,6 +22,7 @@ export const api = {
   blindMillenium: (code, playerId, slots) => post("/api/blind/millenium", { code, playerId, slots }),
   blindRod: (code, playerId, targetPid, index) => post("/api/blind/rod", { code, playerId, targetPid, index }),
   blindPuzzle: (code, playerId, slot) => post("/api/blind/puzzle", { code, playerId, slot }),
+  blindNecklace: (code, playerId, kind) => post("/api/blind/necklace", { code, playerId, kind }),
   blindReward: (code, playerId, rewardId, cardId) => post("/api/blind/reward", { code, playerId, rewardId, cardId }),
   blindBoon: (code, playerId, boonId, key, param) => post("/api/blind/boon", { code, playerId, boonId, key, param }),
   // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
