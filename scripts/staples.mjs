@@ -425,4 +425,21 @@ export const TYPE_ATTR_SUPPORT = [
   "Tyranno Infinity", "Super Conductor Tyranno", "Serene Psychic Witch",
   // ── Attribut — payoff / support supplémentaires ──
   "Suijin", "Kazejin", "Sanga of the Thunder", "Guardian of Order", "The Agent of Force - Mars",
+
+  // ══ Vague 5 : support de consistance RITUEL + FUSIONS et leur support ══
+  // ── Support RITUEL (recherche/enabler génériques) ──
+  "Senju of the Thousand Hands", "Manju of the Ten Thousand Hands", "Sonic Bird",
+  "Pre-Preparation of Rites", "Preparation of Rites", "Ritual Cage", "Ritual Sanctuary",
+  "Dark Renewal", "Impcantation Talismandra", "Impcantation Chalislime", "Saffira, Queen of Dragons",
+  // ── Support FUSION (enablers / recyclage génériques) ──
+  "Polymerization", "Instant Fusion", "Metamorphosis", "Super Polymerization", "De-Fusion",
+  "Fusion Gate", "Fusion Recovery", "Fusion Sage", "King of the Swamp", "Fusion Recycling Plant",
+  "Power Bond", "Dragon's Mirror", "Future Fusion", "Chimeratech Fortress Dragon",
+  // ── Monstres FUSION génériques / iconiques ──
+  "Thousand-Eyes Restrict", "Cyber Saurus", "Darkfire Dragon", "Flower Wolf", "Musician King",
+  "Reaper on the Nightmare", "Ryu Senshi", "Fiend Skull Dragon", "Karbonala Warrior",
+  "Giltia the D. Knight", "Flame Swordsman", "Gaia the Dragon Champion", "Black Skull Dragon",
+  "Cyber End Dragon", "Cyber Twin Dragon", "Five-Headed Dragon", "First of the Dragons",
+  "Thousand Dragon", "Meteor Black Dragon", "Great Mammoth of Goldfine", "Master of Oz",
+  "Ryu Kokki", "Roaring Ocean Snake", "Sea Serpent Warrior of Darkness", "Elemental HERO Flame Wingman",
 ];
