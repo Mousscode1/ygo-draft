@@ -139,6 +139,16 @@ function computeTags(c) {
     if (/Toon/.test(type)) add("Toon", "B", 3);
   }
 
+  // B bis. SUPPORT Extra Deck / Rituel : toute carte (magie/piège/monstre) qui
+  // MENTIONNE Fusion/Synchro/Xyz/Rituel dans son effet reçoit le tag correspondant
+  // (forcé) → les filtres « Fusion/Synchro/Xyz/Rituel » regroupent tout le support.
+  if (hasEffect) {
+    if (/\bfusion\b/i.test(desc)) add("Fusion", "B", 3, true);
+    if (/\bsynchro\b/i.test(desc)) add("Synchro", "B", 3, true);
+    if (/\bxyz\b/i.test(desc)) add("Xyz", "B", 3, true);
+    if (/\britual\b/i.test(desc)) add("Rituel", "B", 3, true);
+  }
+
   // C. Attribut — propre au monstre (aléatoire) + tout attribut mentionné (forcé)
   if (isMonster && c.attribute && ATTR_FR[c.attribute.toLowerCase()]) add(ATTR_FR[c.attribute.toLowerCase()], "C", 2);
   for (const fr of mentionedAttrs) add(fr, "C", 2, true);

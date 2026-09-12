@@ -442,4 +442,25 @@ export const TYPE_ATTR_SUPPORT = [
   "Cyber End Dragon", "Cyber Twin Dragon", "Five-Headed Dragon", "First of the Dragons",
   "Thousand Dragon", "Meteor Black Dragon", "Great Mammoth of Goldfine", "Master of Oz",
   "Ryu Kokki", "Roaring Ocean Snake", "Sea Serpent Warrior of Darkness", "Elemental HERO Flame Wingman",
+
+  // ══ Vague 6 : support Extra Deck (Xyz/Synchro/Fusion) + fusions + rituels ══
+  // ── Support XYZ ──
+  "Rank-Up-Magic Argent Chaos Force", "Rank-Up-Magic Limited Barian's Force", "Rank-Up-Magic Numeron Force",
+  "Xyz Reborn", "Xyz Unit", "Overlay Regen", "Xyz Territory", "Wonder Xyz",
+  // ── Support SYNCHRO ──
+  "Urgent Tuning", "De-Synchro", "Tuning", "Synchro Boost", "Powerful Rebirth", "Level Retuner",
+  // ── Support FUSION supplémentaire ──
+  "Fusion Conscription", "Fusion Reserve", "Cyclone Blade"  ,
+  // ── Support RITUEL supplémentaire ──
+  "Fulfillment of the Contract", "White Dragon Ritual", "Fiend's Mirror", "Shinato's Ark",
+  "Machine Angel Ritual", "Super Soldier Ritual", "Ritual of Destruction",
+  // ── Monstres FUSION (batch) ──
+  "Dragoness the Wicked Knight", "Empress Judge", "Rose Spectre of Dunn", "Bracchio-raidus",
+  "Dark Balter the Terrible", "Dark Blade the Dragon Knight", "Mavelus", "Rabidragon",
+  "Charubin the Fire Knight", "Fusionist", "Marine Beast", "Kaiser Glider",
+  "Cyber Ogre 2", "Punished Eagle", "Dark Flare Knight", "Reaper on the Nightmare",
+  // ── Monstres RITUEL (batch) ──
+  "Paladin of White Dragon", "Paladin of Dark Dragon", "Cyber Angel Idaten", "Cyber Angel Natasha",
+  "Cyber Angel Izana", "Cyber Angel Vrash", "Shinato, King of a Higher Plane", "Ruin, Angel of Oblivion",
+  "Demise, Agent of Armageddon",
 ];
