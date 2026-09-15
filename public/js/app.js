@@ -964,7 +964,11 @@ function renderLobby(snap) {
             me?.ready ? "Annuler prêt" : "Je suis prêt"),
           isHost && el("button", { class: "primary",
             title: l.players.length < 2 ? "Tu peux lancer seul pour tester" : "",
-            onclick: () => api.start(l.code, state.playerId).catch((e) => showError(e.message)) },
+            onclick: async (e) => {
+              const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Lancement…";
+              try { await api.start(l.code, state.playerId); lastLobbySig = null; lastBlindSig = null; await tick(); }
+              catch (err) { btn.disabled = false; showError(err.message); }
+            } },
             l.players.length < 2 ? "Lancer (solo)" : "Lancer le draft"))
       )
     )
@@ -1058,19 +1062,24 @@ function renderBlindSetup(prefillName = "") {
   };
   refreshPoolStatus();
   const savePseudo = () => { const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n); return n; };
-  const solo = async () => {
+  let launching = false; // évite les doubles lancements (double-clic → 2 lobbies)
+  const solo = async (e) => {
+    if (launching) return; launching = true;
+    const btn = e?.currentTarget; if (btn) { btn.disabled = true; btn.textContent = "Lancement…"; }
     const n = savePseudo() || "Solo";
     try {
       const { code, playerId } = await api.createLobby(n, { ...build(), maxPlayers: 1 });
       setSession(code, playerId); await api.start(code, playerId); startPolling();
-    } catch (e) { showError(e.message); }
+    } catch (err) { launching = false; if (btn) { btn.disabled = false; btn.textContent = "🎯 Jouer en solo"; } showError(err.message); }
   };
-  const lobby = async () => {
+  const lobby = async (e) => {
     const n = savePseudo(); if (!n) return showError("Entre un pseudo");
+    if (launching) return; launching = true;
+    const btn = e?.currentTarget; if (btn) btn.disabled = true;
     try {
       const { code, playerId } = await api.createLobby(n, build());
       setSession(code, playerId); startPolling();
-    } catch (e) { showError(e.message); }
+    } catch (err) { launching = false; if (btn) btn.disabled = false; showError(err.message); }
   };
   app.replaceChildren(
     el("div", { class: "panel" },

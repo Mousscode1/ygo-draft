@@ -464,8 +464,10 @@ class BlindDraft {
     const isSupport = (c) => !isOwn(c) && (c.candidates || []).some((t) => t.tag === key && t.force);
     const monsters = this.cardPool.filter(isOwn);
     const supports = this.cardPool.filter(isSupport);
-    // « de temps en temps » : une carte de SUPPORT du Type/Attribut plutôt que des monstres
-    const useSupport = supports.length > 0 && Math.random() < 0.4;
+    // « de temps en temps » : une carte de SUPPORT du Type/Attribut plutôt que des monstres.
+    // Fallback croisé : si l'un est vide, on prend l'autre → jamais 0 option quand des cartes existent.
+    const wantSupport = supports.length > 0 && monsters.length > 0 && Math.random() < 0.4;
+    const useSupport = wantSupport || (monsters.length === 0 && supports.length > 0);
     const src = useSupport ? supports : monsters;
     if (!src.length) return;
     const options = shuffle([...src]).slice(0, 3).map((c) => ({
@@ -864,6 +866,9 @@ const server = createServer(async (req, res) => {
       if (path === "/api/lobby/start") {
         if (!me.isHost) return send(res, 403, { error: "Seul l'hôte peut lancer" });
         if (l.players.length < 1) return send(res, 400, { error: "Aucun joueur" });
+        // Idempotent : ne PAS recréer un draft déjà lancé (un 2e clic / poll ne doit
+        // pas réinitialiser packs, pool, récompenses et progression en cours).
+        if (l.draft && l.phase !== "lobby") return send(res, 200, { ok: true, already: true });
         l.draft = l.config.mode === "blind"
           ? new BlindDraft(l.config, l.players.map((p) => p.id))
           : await Draft.create(l.config, l.players.map((p) => p.id));
