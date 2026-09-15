@@ -25,10 +25,20 @@ export const api = {
   blindNecklace: (code, playerId, kind) => post("/api/blind/necklace", { code, playerId, kind }),
   blindReward: (code, playerId, rewardId, cardId) => post("/api/blind/reward", { code, playerId, rewardId, cardId }),
   blindBoon: (code, playerId, boonId, key, param) => post("/api/blind/boon", { code, playerId, boonId, key, param }),
-  // Liste du pool Blind Draft (pour visualiser/limiter avant lancement)
-  blindPoolList: async () => {
-    if (!api._blindPool) api._blindPool = (await (await fetch("/api/blind/pool")).json()) || [];
-    return api._blindPool;
+  // Cubes utilisables comme base du Blind Draft
+  blindCubes: async () => {
+    if (!api._blindCubes) api._blindCubes = (await (await fetch("/api/blind/cubes")).json()) || [];
+    return api._blindCubes;
+  },
+  // Liste du pool Blind Draft (générique, ou d'un cube si `cube` fourni)
+  blindPoolList: async (cube = "") => {
+    api._blindPoolCache = api._blindPoolCache || {};
+    const key = cube || "_generic";
+    if (!api._blindPoolCache[key]) {
+      const q = cube ? `?cube=${encodeURIComponent(cube)}` : "";
+      api._blindPoolCache[key] = (await (await fetch("/api/blind/pool" + q)).json()) || [];
+    }
+    return api._blindPoolCache[key];
   },
   state: (code, playerId) => post("/api/state", { code, playerId }),
   // Liste de tous les sets officiels (cache navigateur)

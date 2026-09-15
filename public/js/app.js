@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=21";
+import { api } from "./api.js?v=22";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -1001,6 +1001,7 @@ function renderDraft(snap) {
 //  Écran : Réglages Blind Draft (solo ou lobby)
 // ============================================================
 let blindKeptIds = null; // sous-ensemble de cartes choisi (null = tout le pool)
+let blindCube = "";      // cube de base ("" = pool générique)
 const BLIND_POOL_PRESETS = "blindPoolPresets";
 const loadPoolPresets = () => { try { return JSON.parse(localStorage.getItem(BLIND_POOL_PRESETS)) || []; } catch { return []; } };
 const savePoolPresets = (l) => localStorage.setItem(BLIND_POOL_PRESETS, JSON.stringify(l));
@@ -1035,13 +1036,25 @@ function renderBlindSetup(prefillName = "") {
     packs: packs.get(), packSize: size.get(), difficulty: diff.value,
     milPct: eye.get(), rodPct: rod.get(), puzzlePct: puz.get(), neckPct: neck.get(),
     consistency: consI.checked, consThreshold: consN.get(), boons: boonsI.checked,
+    ...(blindCube ? { cube: blindCube } : {}),
     ...(blindKeptIds ? { pool: blindKeptIds } : {}),
   });
+  // Sélecteur de cube de base ("" = pool générique)
+  const cubeSel = el("select", { onchange: () => { blindCube = cubeSel.value; blindKeptIds = null; refreshPoolStatus(); } },
+    el("option", { value: "" }, "Pool générique (staples & cartes liées)"));
+  api.blindCubes().then((cubes) => {
+    for (const c of cubes) {
+      const o = el("option", { value: c.id }, `${c.name} (${c.count})`);
+      if (c.id === blindCube) o.selected = "selected";
+      cubeSel.appendChild(o);
+    }
+  }).catch(() => {});
   const poolStatus = el("p", { class: "muted small" });
   const refreshPoolStatus = () => {
+    const base = blindCube ? "cube sélectionné" : "pool générique";
     poolStatus.textContent = blindKeptIds
-      ? `Pool limité : ${blindKeptIds.length} carte(s) sélectionnée(s).`
-      : "Pool complet (toutes les cartes).";
+      ? `Base : ${base} — limité à ${blindKeptIds.length} carte(s).`
+      : `Base : ${base} (toutes les cartes).`;
   };
   refreshPoolStatus();
   const savePseudo = () => { const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n); return n; };
@@ -1082,6 +1095,7 @@ function renderBlindSetup(prefillName = "") {
       el("p", { class: "muted small" },
         "À la fin de chaque booster, choisis 1 offre parmi 3 (gros monstre, removal, type/attribut au choix…) : une carte correspondante aléatoire rejoint ta réserve."),
       el("h3", {}, "Pool de cartes"),
+      el("label", {}, "Cube de base", cubeSel),
       poolStatus,
       el("div", { class: "row" },
         el("button", { onclick: () => { snapshotSetup(); renderBlindPoolEditor(() => renderBlindSetup()); } },
@@ -1098,7 +1112,7 @@ function renderBlindSetup(prefillName = "") {
 // ============================================================
 async function renderBlindPoolEditor(backFn) {
   state.phase = "blind-pool";
-  const pool = await api.blindPoolList().catch(() => []);
+  const pool = await api.blindPoolList(blindCube).catch(() => []);
   const kept = new Set(blindKeptIds || pool.map((c) => c.id));
 
   const counter = el("span", { class: "muted" });

@@ -17,12 +17,25 @@ try {
 } catch {
   console.warn("⚠️ data/blind-pool.json absent — lance `node scripts/gen-blind.mjs`");
 }
+// Pool des cubes importés (base alternative sélectionnable pour le Blind Draft).
+let BLIND_CUBE_POOL = [];
+try {
+  BLIND_CUBE_POOL = JSON.parse(await readFile(join(BASE, "data", "blind-cube-pool.json"), "utf8"));
+} catch { /* optionnel */ }
+// Métadonnées des cubes (pour le sélecteur côté client).
+let CUBE_INDEX = [];
+try {
+  CUBE_INDEX = (JSON.parse(await readFile(join(BASE, "public", "cubes", "index.json"), "utf8")) || [])
+    .filter((c) => /^cube-/.test(c.id))
+    .map((c) => ({ id: c.id, name: c.name, count: c.count }));
+} catch { /* optionnel */ }
+
 // Fréquence globale de chaque tag (pondération inverse : les tags rares sortent plus).
 const BLIND_FREQ = new Map();
-for (const c of BLIND_POOL) for (const t of c.candidates) BLIND_FREQ.set(t.tag, (BLIND_FREQ.get(t.tag) || 0) + 1);
+for (const c of [...BLIND_POOL, ...BLIND_CUBE_POOL]) for (const t of c.candidates) BLIND_FREQ.set(t.tag, (BLIND_FREQ.get(t.tag) || 0) + 1);
 // Type/Attribut « en clair » par carte (monstres) pour les bonus de consistance.
 const BLIND_META = new Map();
-for (const c of BLIND_POOL) BLIND_META.set(c.id, { race: c.race || null, attr: c.attr || null });
+for (const c of [...BLIND_POOL, ...BLIND_CUBE_POOL]) if (!BLIND_META.has(c.id)) BLIND_META.set(c.id, { race: c.race || null, attr: c.attr || null });
 
 // ============================================================
 //  Cache cartes (passcode -> carte, setName -> cartes du set)
@@ -382,9 +395,15 @@ class BlindDraft {
     };
     this.packsN = Math.max(1, Math.min(config.packs || 5, 30));
     this.packSize = Math.max(2, Math.min(config.packSize || 9, 15));
-    // pool limité au sous-ensemble choisi (config.pool = liste d'ids), sinon tout
+    // base : pool générique (défaut) OU un cube importé (config.cube)
+    let base = BLIND_POOL;
+    if (config.cube) {
+      const inCube = BLIND_CUBE_POOL.filter((c) => (c.cubes || []).includes(config.cube));
+      if (inCube.length) base = inCube;
+    }
+    // sous-ensemble choisi via l'éditeur (config.pool = liste d'ids), sinon toute la base
     const allow = Array.isArray(config.pool) && config.pool.length ? new Set(config.pool) : null;
-    this.cardPool = allow ? BLIND_POOL.filter((c) => allow.has(c.id)) : BLIND_POOL;
+    this.cardPool = allow ? base.filter((c) => allow.has(c.id)) : base;
     if (this.cardPool.length < this.packSize) throw new Error("Pool trop petit pour la taille de booster.");
     let slotId = 0;
     const makePack = () =>
@@ -771,10 +790,18 @@ const server = createServer(async (req, res) => {
         return send(res, 200, await fetchCardsByIds(ids));
       }
 
+      // Cubes disponibles comme base du Blind Draft (pour le sélecteur).
+      if (path === "/api/blind/cubes" && req.method === "GET") {
+        return send(res, 200, CUBE_INDEX);
+      }
+
       // Liste du pool Blind Draft (pour visualiser/limiter/filtrer avant lancement)
       // cats = nature + sous-type (Monstre/Magie/Piège, Synchro, Xyz, Piège Continu…)
+      // ?cube=<id> → liste les cartes de ce cube au lieu du pool générique.
       if (path === "/api/blind/pool" && req.method === "GET") {
-        return send(res, 200, BLIND_POOL.map((c) => ({
+        const cubeId = url.searchParams.get("cube");
+        const source = cubeId ? BLIND_CUBE_POOL.filter((c) => (c.cubes || []).includes(cubeId)) : BLIND_POOL;
+        return send(res, 200, source.map((c) => ({
           id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, src: c.src || [],
           cats: (c.candidates || []).filter((t) => t.cat === "A" || t.cat === "B").map((t) => t.tag),
           // tags fonctionnels (mécanique/rôle/contrainte) pour filtrer/retirer facilement

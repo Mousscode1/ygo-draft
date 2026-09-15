@@ -251,8 +251,8 @@ for (const id of SOURCE_CUBES) {
 const ids = [...srcMap.keys()];
 console.log(`Pool source : ${ids.length} cartes uniques (${SOURCE_CUBES.join(", ")})`);
 
-const cards = await fetchCards(ids);
-const pool = cards.map((c) => {
+// Fabrique une entrée de pool taggée à partir d'une carte de l'API.
+function toPoolCard(c, extra) {
   const isMon = !/Spell|Trap/.test(c.type || "");
   const race = isMon && c.race ? RACE_FR_MAP[c.race.toLowerCase()] || null : null;
   const attr = isMon && c.attribute ? ATTR_FR_MAP[c.attribute.toLowerCase()] || null : null;
@@ -262,15 +262,33 @@ const pool = cards.map((c) => {
     img: c.card_images?.[0]?.image_url_small || c.card_images?.[0]?.image_url,
     imgBig: c.card_images?.[0]?.image_url,
     frameType: c.frameType,
-    src: srcMap.get(c.id) || [],
-    // Type/Attribut « en clair » (monstres uniquement) pour les bonus de consistance.
     ...(race ? { race } : {}),
     ...(attr ? { attr } : {}),
+    ...extra,
     candidates: computeTags(c),
   };
-});
+}
+
+const cards = await fetchCards(ids);
+const pool = cards.map((c) => toPoolCard(c, { src: srcMap.get(c.id) || [] }));
 
 await mkdir(OUT_DIR, { recursive: true });
 await writeFile(join(OUT_DIR, "blind-pool.json"), JSON.stringify(pool));
 const avg = (pool.reduce((a, c) => a + c.candidates.length, 0) / pool.length).toFixed(1);
 console.log(`✅ data/blind-pool.json → ${pool.length} cartes (moy. ${avg} tags candidats/carte)`);
+
+// ── Pool des CUBES importés (utilisable comme base du Blind Draft) ──
+// Chaque carte porte `cubes: [ids]` (à quels cubes elle appartient).
+const CUBE_IDS = ["cube-classic", "cube-middleschool", "cube-synchro", "cube-highpower", "cube-edison"];
+const cubeMap = new Map(); // cardId -> [cubeId]
+for (const cid of CUBE_IDS) {
+  for (const cardId of await cubeIds(cid)) {
+    if (!cubeMap.has(cardId)) cubeMap.set(cardId, []);
+    if (!cubeMap.get(cardId).includes(cid)) cubeMap.get(cardId).push(cid);
+  }
+}
+const cubeCardIds = [...cubeMap.keys()];
+const cubeCards = await fetchCards(cubeCardIds);
+const cubePool = cubeCards.map((c) => toPoolCard(c, { cubes: cubeMap.get(c.id) || [] }));
+await writeFile(join(OUT_DIR, "blind-cube-pool.json"), JSON.stringify(cubePool));
+console.log(`✅ data/blind-cube-pool.json → ${cubePool.length} cartes (${CUBE_IDS.length} cubes)`);

@@ -106,5 +106,35 @@
     "name": "Support Types & Attributs",
     "desc": "Cartes liées à un Type ou un Attribut : recherche, boost, floodgate, payoff.",
     "count": 620
+  },
+  {
+    "id": "cube-classic",
+    "name": "Cube Classique (YGO)",
+    "desc": "Cube de draft généraliste, toutes ères.",
+    "count": 480
+  },
+  {
+    "id": "cube-middleschool",
+    "name": "Middle School",
+    "desc": "Format Middle School (cartes anciennes, sans Extra Deck moderne).",
+    "count": 360
+  },
+  {
+    "id": "cube-synchro",
+    "name": "Synchro (Main + Extra)",
+    "desc": "Cube Synchro : deck principal + Extra Deck Synchro/Xyz.",
+    "count": 480
+  },
+  {
+    "id": "cube-highpower",
+    "name": "High Power",
+    "desc": "Cube haute puissance (staples compétitifs, boss modernes).",
+    "count": 512
+  },
+  {
+    "id": "cube-edison",
+    "name": "Edison Format",
+    "desc": "Cube au format Edison (méta de mars 2010).",
+    "count": 361
   }
 ]

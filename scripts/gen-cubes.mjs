@@ -3,13 +3,30 @@
 //   - sets: [...]      → agrège tous les passcodes de sets officiels (par nom exact)
 //   - cardNames: [...] → résout une liste de cartes précises (staples) en passcodes
 // Lance : node scripts/gen-cubes.mjs
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STAPLE_MONSTERS, STAPLE_SPELLS, STAPLE_TRAPS, EXTRA_GENERIC, GENERIC_FIELDS, GENERIC_NORMALS, CLASSIC_EXTRAS, TYPE_ATTR_SUPPORT } from "./staples.mjs";
 
 const API = "https://db.ygoprodeck.com/api/v7";
-const OUT = join(fileURLToPath(new URL("..", import.meta.url)), "public", "cubes");
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const OUT = join(ROOT, "public", "cubes");
+const CUBE_LISTS = join(ROOT, "data", "cube-lists");
+
+// Extrait les noms de cartes d'un CSV de cube (format id,"nom",type,… répété).
+// Seuls les champs entre guillemets sont des noms → on les récupère tous.
+async function csvNames(files) {
+  const set = new Set();
+  for (const f of files) {
+    let txt = "";
+    try { txt = await readFile(join(CUBE_LISTS, f), "utf8"); }
+    catch { console.log(`  ⚠️ CSV introuvable: ${f}`); continue; }
+    const re = /"((?:[^"]|"")*)"/g;
+    let m;
+    while ((m = re.exec(txt))) set.add(m[1].replace(/""/g, '"'));
+  }
+  return [...set];
+}
 
 const CUBES = [
   // ── Cubes d'ères (sets officiels) ──
@@ -71,6 +88,23 @@ const CUBES = [
   { id: "type-attr-support", name: "Support Types & Attributs",
     desc: "Cartes liées à un Type ou un Attribut : recherche, boost, floodgate, payoff.",
     cardNames: TYPE_ATTR_SUPPORT },
+
+  // ── Cubes de draft importés (listes CSV) ──
+  { id: "cube-classic", name: "Cube Classique (YGO)",
+    desc: "Cube de draft généraliste, toutes ères.",
+    csv: ["yugioh-cube.csv"] },
+  { id: "cube-middleschool", name: "Middle School",
+    desc: "Format Middle School (cartes anciennes, sans Extra Deck moderne).",
+    csv: ["middleschool.csv"] },
+  { id: "cube-synchro", name: "Synchro (Main + Extra)",
+    desc: "Cube Synchro : deck principal + Extra Deck Synchro/Xyz.",
+    csv: ["synchro.csv", "synchro_xyz.csv"] },
+  { id: "cube-highpower", name: "High Power",
+    desc: "Cube haute puissance (staples compétitifs, boss modernes).",
+    csv: ["highpower.csv"] },
+  { id: "cube-edison", name: "Edison Format",
+    desc: "Cube au format Edison (méta de mars 2010).",
+    csv: ["edison.csv"] },
 ];
 
 async function setIds(setName) {
@@ -101,14 +135,15 @@ for (const cube of CUBES) {
       arr.forEach((id) => ids.add(id));
       console.log(`  ${s}: ${arr.length} cartes`);
     }
-  } else if (cube.cardNames) {
+  } else if (cube.cardNames || cube.csv) {
     const map = await loadNameMap();
+    const names = cube.csv ? await csvNames(cube.csv) : cube.cardNames;
     const miss = [];
-    for (const n of cube.cardNames) {
+    for (const n of names) {
       const id = map.get(n);
       if (id) ids.add(id); else miss.push(n);
     }
-    if (miss.length) console.log(`  ⚠️ ${cube.id} introuvables :`, miss.join(" | "));
+    if (miss.length) console.log(`  ⚠️ ${cube.id} : ${miss.length} introuvables (${miss.slice(0, 8).join(" | ")}${miss.length > 8 ? " …" : ""})`);
   }
   const list = [...ids];
   await writeFile(
