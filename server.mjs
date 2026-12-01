@@ -797,6 +797,22 @@ const server = createServer(async (req, res) => {
         return send(res, 200, CUBE_INDEX);
       }
 
+      // Plateau de la « Pioche à l'aveugle » : N cartes au hasard, face cachée.
+      // Tags visibles selon la difficulté ; l'identité (name/img) est fournie mais
+      // le client la garde cachée jusqu'à la pioche (mode solo).
+      if (path === "/api/blind/board" && req.method === "GET") {
+        const n = Math.max(6, Math.min(+url.searchParams.get("n") || 48, 90));
+        const cubeId = url.searchParams.get("cube");
+        const cfg = BLIND_DIFF[url.searchParams.get("difficulty")] || BLIND_DIFF.normal;
+        const base = cubeId ? BLIND_CUBE_POOL.filter((c) => (c.cubes || []).includes(cubeId)) : BLIND_POOL;
+        if (!base.length) return send(res, 200, []);
+        const board = shuffle([...base]).slice(0, n).map((c, i) => ({
+          slot: i, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+          tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
+        }));
+        return send(res, 200, board);
+      }
+
       // Liste du pool Blind Draft (pour visualiser/limiter/filtrer avant lancement)
       // cats = nature + sous-type (Monstre/Magie/Piège, Synchro, Xyz, Piège Continu…)
       // ?cube=<id> → liste les cartes de ce cube au lieu du pool générique.

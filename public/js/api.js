@@ -25,6 +25,9 @@ export const api = {
   blindNecklace: (code, playerId, kind) => post("/api/blind/necklace", { code, playerId, kind }),
   blindReward: (code, playerId, rewardId, cardId) => post("/api/blind/reward", { code, playerId, rewardId, cardId }),
   blindBoon: (code, playerId, boonId, key, param) => post("/api/blind/boon", { code, playerId, boonId, key, param }),
+  // Plateau de la Pioche à l'aveugle (N cartes face cachée + tags)
+  grabBoard: (n, cube = "", difficulty = "normal") =>
+    fetch(`/api/blind/board?n=${n}&cube=${encodeURIComponent(cube)}&difficulty=${encodeURIComponent(difficulty)}`).then((r) => r.json()),
   // Cubes utilisables comme base du Blind Draft
   blindCubes: async () => {
     if (!api._blindCubes) api._blindCubes = (await (await fetch("/api/blind/cubes")).json()) || [];

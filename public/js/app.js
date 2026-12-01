@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=22";
+import { api } from "./api.js?v=25";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -335,6 +335,10 @@ function renderHome() {
       el("h2", {}, "🕶️ Blind Draft"),
       el("p", { class: "muted" }, "Drafte à l'aveugle : tu ouvres des boosters de cartes face cachée, guidé seulement par des étiquettes (type, rôle, mécanique…). Certaines cartes portent un pouvoir Millénium (👁️ Œil, 🪄 Baguette, 🧩 Puzzle) !"),
       el("button", { class: "primary", onclick: () => renderBlindSetup(getName()) }, "⚙️ Configurer & jouer →")),
+    el("div", { class: "panel" },
+      el("h2", {}, "🌀 Pioche à l'aveugle"),
+      el("p", { class: "muted" }, "Un plateau de cartes solides, face cachée, avec de la physique. L'identité est cachée : utilise tes pouvoirs — 💨 Coup de vent et 🔦 Rayon de scan — pour révéler les étiquettes, puis pioche !"),
+      el("button", { class: "primary", onclick: () => renderGrabSetup(getName()) }, "🌀 Entrer →")),
     el("div", { class: "panel" },
       el("h2", {}, "📖 Boosters disponibles"),
       el("p", { class: "muted" }, "Explore le contenu de chaque extension officielle."),
@@ -1603,6 +1607,245 @@ function bonusNode(bonus) {
 // ============================================================
 //  Écran : Deckbuilder (local)
 // ============================================================
+// ============================================================
+//  Pioche à l'aveugle — plateau physique de cartes solides (solo)
+//  Cosmétique/visuel ; l'identité des cartes reste cachée jusqu'à la pioche.
+//  Pouvoirs : 💨 Coup de vent, 🔦 Rayon de scan, 🫳 Secousse (révèlent les tags).
+// ============================================================
+let grab = null; // { raf, bodies[], table, ... }
+function stopGrab() {
+  if (grab?.raf) cancelAnimationFrame(grab.raf);
+  if (grab?.onResize) window.removeEventListener("resize", grab.onResize);
+  grab = null;
+}
+
+function renderGrabSetup(prefillName = "") {
+  state.phase = "grab-setup";
+  const pseudo = el("input", { value: prefillName || localStorage.getItem("name") || "", placeholder: "Pseudo" });
+  const nameI = el("input", { value: "", placeholder: "Nom du deck (optionnel)" });
+  const numF = (label, def, min, max) => {
+    const i = el("input", { type: "number", value: def, min, max });
+    return { label: el("label", {}, label, i), get: () => Math.max(min, Math.min(max, +i.value || 0)) };
+  };
+  const count = numF("Cartes sur le plateau", 48, 12, 90);
+  const target = numF("Cartes à piocher (objectif)", 15, 1, 40);
+  const dsel = "normal";
+  const diff = el("select", {},
+    el("option", { value: "facile" }, "Facile (plus de tags révélés)"),
+    el("option", { value: "normal", selected: "selected" }, "Normal"),
+    el("option", { value: "extreme" }, "Extrême (tags rares)"));
+  const cubeSel = el("select", {}, el("option", { value: "" }, "Pool générique (staples & cartes liées)"));
+  api.blindCubes().then((cubes) => { for (const c of cubes) cubeSel.appendChild(el("option", { value: c.id }, `${c.name} (${c.count})`)); }).catch(() => {});
+  const play = async (e) => {
+    const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n);
+    const btn = e?.currentTarget; if (btn) { btn.disabled = true; btn.textContent = "Chargement…"; }
+    try {
+      await renderGrab({ count: count.get(), target: target.get(), difficulty: diff.value, cube: cubeSel.value, deckName: nameI.value.trim() });
+    } catch (err) { if (btn) { btn.disabled = false; btn.textContent = "🌀 Lancer"; } showError(err.message); }
+  };
+  app.replaceChildren(el("div", { class: "panel" },
+    el("div", { class: "row spread" }, el("h2", {}, "🌀 Pioche à l'aveugle — réglages"), el("button", { onclick: goHome }, "← Retour")),
+    el("label", {}, "Pseudo", pseudo),
+    el("label", {}, "Nom du deck", nameI),
+    count.label, target.label,
+    el("label", {}, "Difficulté des indices", diff),
+    el("label", {}, "Cube de base", cubeSel),
+    el("p", { class: "muted small" }, "Les cartes sont face cachée. Révèle leurs étiquettes avec 💨 Coup de vent (souffle et éparpille) et 🔦 Rayon de scan (balaye une zone), puis pioche."),
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: play }, "🌀 Lancer"))));
+}
+
+async function renderGrab(opts) {
+  stopGrab();
+  state.phase = "grab";
+  const board = await api.grabBoard(opts.count, opts.cube, opts.difficulty);
+  if (!board.length) return showError("Plateau vide (pool indisponible).");
+
+  const grabbed = [];
+  const counter = el("strong", {}, `0 / ${opts.target}`);
+  const finishBtn = el("button", { class: "primary", disabled: "disabled",
+    onclick: () => { stopGrab(); renderDeckbuilder(grabbed, opts.deckName); } }, "🏗️ Construire le deck");
+  // Boutons de pouvoirs (cooldown)
+  const powDefs = {
+    wind:  { emoji: "💨", label: "Coup de vent", cd: 4000 },
+    scan:  { emoji: "🔦", label: "Rayon de scan", cd: 6000 },
+    shake: { emoji: "🫳", label: "Secousse", cd: 3000 },
+  };
+  const powBtns = {};
+  const setArmed = (k) => { grab.armed = (grab.armed === k ? null : k); for (const p in powBtns) powBtns[p].classList.toggle("armed", grab.armed === p); table.classList.toggle("aiming", grab.armed === "wind"); };
+  for (const k of Object.keys(powDefs)) {
+    const d = powDefs[k];
+    powBtns[k] = el("button", { class: "grab-pow", onclick: () => usePower(k) }, `${d.emoji} ${d.label}`);
+  }
+  const quitBtn = el("button", { onclick: () => { if (confirm("Quitter la pioche ?")) goHome(); } }, "✕ Quitter");
+  const hud = el("div", { class: "panel grab-hud" },
+    el("div", { class: "row", style: "gap:14px;margin:0;align-items:center" },
+      el("span", {}, "🌀 Pioché : ", counter),
+      ...Object.values(powBtns)),
+    el("div", { class: "row", style: "margin:0;gap:10px" }, finishBtn, quitBtn));
+  const hint = el("p", { class: "muted small", style: "margin:4px 2px" },
+    "Pioche une carte d'un clic. 💨 souffle au point cliqué · 🔦 balaye le plateau · 🫳 secoue tout — chaque pouvoir révèle les étiquettes quelques secondes.");
+
+  const table = el("div", { class: "grab-table" });
+  const hintLayer = el("div", { class: "grab-hints" });
+  table.appendChild(hintLayer);
+  app.replaceChildren(el("div", { class: "panel", style: "position:relative" },
+    el("div", { class: "row spread" }, el("h2", {}, "🌀 Pioche à l'aveugle"), el("div", { class: "row", style: "margin:0" })),
+    hud, hint, table));
+
+  // --- init moteur physique ---
+  const mobile = innerWidth < 600;
+  const cw = mobile ? 54 : 70, chh = Math.round(cw * 86 / 59);
+  // dimensions du plateau (après insertion dans le DOM)
+  let W = table.clientWidth || 800, H = table.clientHeight || 460;
+  const bodies = board.map((card, i) => {
+    const node = el("div", { class: "grab-card" },
+      el("div", { class: "grab-face grab-back" }, el("span", {}, "?")),
+      el("div", { class: "grab-face grab-front" }, el("img", { class: "card-img", alt: "", loading: "lazy" })));
+    node.style.width = cw + "px"; node.style.height = chh + "px";
+    node.addEventListener("click", (e) => { e.stopPropagation(); onCardClick(b); });
+    node.addEventListener("mouseenter", () => { if (!b.taken) b.hover = true; });
+    node.addEventListener("mouseleave", () => { b.hover = false; });
+    table.appendChild(node);
+    const b = {
+      card, node, i, w: cw, h: chh, r: cw * 0.5,
+      x: W / 2 + (Math.random() - 0.5) * 60, y: H / 2 + (Math.random() - 0.5) * 60,
+      vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14,
+      a: (Math.random() - 0.5) * 0.7, va: (Math.random() - 0.5) * 0.3,
+      revealUntil: 0, taken: false, hover: false, hintNode: null,
+    };
+    return b;
+  });
+
+  grab = { raf: 0, bodies, table, hintLayer, armed: null, cool: { wind: 0, scan: 0, shake: 0 }, scan: null, grabbed, opts, counter, finishBtn, powBtns };
+
+  const measure = () => { W = table.clientWidth || W; H = table.clientHeight || H; };
+  grab.onResize = measure; window.addEventListener("resize", measure);
+  // clic sur le plateau (hors carte) → déclenche le vent si armé
+  table.addEventListener("click", (e) => {
+    if (grab.armed !== "wind") return;
+    const rc = table.getBoundingClientRect();
+    gust(e.clientX - rc.left, e.clientY - rc.top); setArmed("wind");
+  });
+
+  function usePower(k) {
+    if (performance.now() < grab.cool[k]) return;
+    if (k === "shake") { shake(); grab.cool.shake = performance.now() + powDefs.shake.cd; return; }
+    if (k === "scan") { startScan(); grab.cool.scan = performance.now() + powDefs.scan.cd; return; }
+    if (k === "wind") { setArmed("wind"); return; } // le vent s'arme, puis clic pour viser
+  }
+  function gust(px, py) {
+    grab.cool.wind = performance.now() + powDefs.wind.cd;
+    const now = performance.now();
+    for (const b of bodies) {
+      if (b.taken) continue;
+      const dx = b.x - px, dy = b.y - py, dist = Math.hypot(dx, dy) || 1;
+      const f = 620 / (dist + 60); // impulsion décroissante
+      b.vx += (dx / dist) * f; b.vy += (dy / dist) * f - 2;
+      b.va += (Math.random() - 0.5) * 0.9;
+      if (dist < 190) b.revealUntil = Math.max(b.revealUntil, now + 4000);
+    }
+    const puff = el("div", { class: "grab-puff" });
+    puff.style.left = px + "px"; puff.style.top = py + "px";
+    table.appendChild(puff); setTimeout(() => puff.remove(), 650);
+  }
+  function shake() {
+    for (const b of bodies) { if (b.taken) continue; b.vx += (Math.random() - 0.5) * 20; b.vy += (Math.random() - 0.5) * 20; b.va += (Math.random() - 0.5) * 0.6; }
+    table.classList.remove("shaking"); void table.offsetWidth; table.classList.add("shaking");
+  }
+  function startScan() {
+    const beam = el("div", { class: "grab-beam" });
+    table.appendChild(beam);
+    grab.scan = { beam, start: performance.now(), dur: 2200, done: new Set() };
+  }
+  function onCardClick(b) {
+    if (grab.armed === "wind") { // viser le vent sur la carte
+      gust(b.x, b.y); setArmed("wind"); return;
+    }
+    if (b.taken) return;
+    b.taken = true;
+    grabbed.push({ id: b.card.id, name: b.card.name, img: b.card.img, imgBig: b.card.imgBig, frameType: b.card.frameType });
+    counter.textContent = `${grabbed.length} / ${opts.target}`;
+    if (grabbed.length >= 1) finishBtn.disabled = false;
+    if (grabbed.length >= opts.target) finishBtn.classList.add("glow");
+    // révèle la face puis s'envole vers le HUD
+    const img = b.node.querySelector(".grab-front img");
+    img.src = b.card.img || b.card.imgBig || "";
+    b.node.classList.add("grabbed");
+    if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
+    setTimeout(() => b.node.remove(), 620);
+  }
+
+  // --- boucle physique ---
+  let last = performance.now();
+  function frame(t) {
+    const now = t;
+    let dt = (now - last) / 16.67; last = now; if (dt > 2.2) dt = 2.2;
+    const live = bodies.filter((b) => !b.taken);
+    // intégration + murs
+    for (const b of live) {
+      b.vx *= 0.93; b.vy *= 0.93; b.va *= 0.90;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.5; }
+      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.5; }
+      if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.5; }
+      if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.5; }
+    }
+    // collisions douces (n² sur ≤90 cartes : négligeable)
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], c = live[j];
+      const dx = c.x - a.x, dy = c.y - a.y; const min = (a.r + c.r) * 0.82; const d2 = dx * dx + dy * dy;
+      if (d2 < min * min && d2 > 0.01) {
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (min - d) * 0.22;
+        a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
+        const p = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+        if (p > 0) { a.vx -= p * nx * 0.18; a.vy -= p * ny * 0.18; c.vx += p * nx * 0.18; c.vy += p * ny * 0.18; }
+      }
+    }
+    // scan en cours : révèle les cartes sous le faisceau
+    if (grab.scan) {
+      const s = grab.scan, prog = (now - s.start) / s.dur;
+      if (prog >= 1) { s.beam.remove(); grab.scan = null; }
+      else {
+        const bx = prog * W; s.beam.style.transform = `translateX(${bx}px)`;
+        for (const b of live) if (!s.done.has(b) && Math.abs(b.x - bx) < 34) { s.done.add(b); b.revealUntil = Math.max(b.revealUntil, now + 3500); }
+      }
+    }
+    // rendu cartes
+    for (const b of live) {
+      const z = 10 + b.i + (b.hover ? 500 : 0);
+      b.node.style.zIndex = z;
+      b.node.style.transform = `translate(${(b.x - b.w / 2).toFixed(1)}px, ${(b.y - b.h / 2).toFixed(1)}px) rotate(${b.a.toFixed(3)}rad)`;
+      b.node.classList.toggle("lit", now < b.revealUntil);
+    }
+    // étiquettes révélées (axis-aligned, suivent la carte)
+    for (const b of bodies) {
+      if (b.taken) continue;
+      if (now < b.revealUntil) {
+        if (!b.hintNode) { b.hintNode = el("div", { class: "grab-hint" }, ...blindTagGroups(b.card.tags)); hintLayer.appendChild(b.hintNode); }
+        const left = Math.max(4, Math.min(W - 150, b.x - 74));
+        b.hintNode.style.transform = `translate(${left.toFixed(0)}px, ${(b.y - b.h / 2 - 8).toFixed(0)}px)`;
+        b.hintNode.style.opacity = (b.revealUntil - now < 700) ? ((b.revealUntil - now) / 700).toFixed(2) : "1";
+      } else if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
+    }
+    // cooldown visuel
+    for (const k in powBtns) {
+      const rem = grab.cool[k] - now;
+      powBtns[k].disabled = rem > 0;
+      powBtns[k].dataset.cd = rem > 0 ? Math.ceil(rem / 1000) + "s" : "";
+    }
+    grab.raf = requestAnimationFrame(frame);
+  }
+  // mesure réelle après layout : répartit les cartes sur tout le plateau puis démarre
+  requestAnimationFrame(() => {
+    measure();
+    for (const b of bodies) {
+      b.x = b.r + 4 + Math.random() * Math.max(1, W - 2 * b.r - 8);
+      b.y = b.r + 4 + Math.random() * Math.max(1, H - 2 * b.r - 8);
+    }
+    grab.raf = requestAnimationFrame(frame);
+  });
+}
+
 function renderDeckbuilder(pool, deckName = "") {
   state.phase = "deckbuilding";
   const ydkFile = (deckName.trim().replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "deck") + ".ydk";
@@ -1674,6 +1917,7 @@ function renderDeckbuilder(pool, deckName = "") {
 // ============================================================
 function goHome() {
   stopNoah();
+  stopGrab();
   stopPolling();
   lastLobbySig = null;
   lastBlindSig = null;
