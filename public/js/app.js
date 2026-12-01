@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=25";
+import { api } from "./api.js?v=26";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -259,9 +259,11 @@ async function tick() {
       // Re-render uniquement si l'état a changé (évite d'interrompre une sélection locale).
       const sig = JSON.stringify(snapshot.draft) + JSON.stringify(snapshot.lobby.players);
       if (sig !== lastBlindSig) { lastBlindSig = sig; renderBlindDraft(snapshot); }
+    } else if (snapshot.draft?.mode === "grab") {
+      grabSync(snapshot); // monde physique persistant (ne se reconstruit pas à chaque poll)
     } else renderDraft(snapshot);
   } else if (phase === "deckbuilding") {
-    if (state.phase !== "deckbuilding") renderDeckbuilder(snapshot.pool || [], snapshot.lobby.config?.name || "");
+    if (state.phase !== "deckbuilding") { stopGrab(); renderDeckbuilder(snapshot.pool || [], snapshot.lobby.config?.name || ""); }
     stopPolling(); // le deckbuilder est local à partir d'ici
   }
   state.phase = phase;
@@ -916,6 +918,26 @@ function blindFields(cfg, isHost, update) {
   ];
 }
 
+function grabFields(cfg, isHost, update) {
+  const num = (label, key, min, def, max) =>
+    el("label", {}, label,
+      el("input", { type: "number", min, max, value: cfg[key] ?? def, disabled: !isHost,
+        onchange: (e) => update({ [key]: +e.target.value }) }));
+  const diff = el("select", { disabled: !isHost, onchange: (e) => update({ difficulty: e.target.value }) },
+    el("option", { value: "facile", selected: cfg.difficulty === "facile" }, "Facile (plus de tags révélés)"),
+    el("option", { value: "normal", selected: (cfg.difficulty || "normal") === "normal" }, "Normal"),
+    el("option", { value: "extreme", selected: cfg.difficulty === "extreme" }, "Extrême (tags rares)"));
+  return [
+    el("label", {}, "Nom du draft",
+      el("input", { value: cfg.name || "", disabled: !isHost, placeholder: "ex : Pioche du vendredi",
+        onchange: (e) => update({ name: e.target.value }) })),
+    num("Cartes sur le plateau", "boardSize", 12, 48, 90),
+    num("Cartes à piocher (objectif)", "target", 1, 15, 60),
+    el("label", {}, "Difficulté des indices", diff),
+    el("p", { class: "muted small" }, "Plateau partagé, tour par tour. Pouvoirs à conditions (énergie gagnée en piochant) : 🔦 Scan focalisé, 💨 Coup de vent, 👁️ Vision."),
+  ];
+}
+
 // ============================================================
 //  Écran : Lobby
 // ============================================================
@@ -936,6 +958,7 @@ function renderLobby(snap) {
 
   const modeFields = cfg.mode === "cube" ? cubeFields(cfg, isHost, update)
     : cfg.mode === "blind" ? blindFields(cfg, isHost, update)
+    : cfg.mode === "grab" ? grabFields(cfg, isHost, update)
     : boosterFields(cfg, isHost, update);
 
   app.replaceChildren(
@@ -958,7 +981,8 @@ function renderLobby(snap) {
             el("select", { disabled: !isHost, onchange: (e) => update({ mode: e.target.value }) },
               el("option", { value: "cube", selected: cfg.mode === "cube" }, "Cube Draft"),
               el("option", { value: "booster", selected: cfg.mode === "booster" }, "Booster / Sealed (sets officiels)"),
-              el("option", { value: "blind", selected: cfg.mode === "blind" }, "🕶️ Blind Draft"))),
+              el("option", { value: "blind", selected: cfg.mode === "blind" }, "🕶️ Blind Draft"),
+              el("option", { value: "grab", selected: cfg.mode === "grab" }, "🌀 Pioche à l'aveugle"))),
           num("Joueurs max", "maxPlayers", 2, 4),
           num("Temps par pick (s, 0 = illimité)", "timePerPick", 0, 45),
           ...modeFields
@@ -1608,180 +1632,259 @@ function bonusNode(bonus) {
 //  Écran : Deckbuilder (local)
 // ============================================================
 // ============================================================
-//  Pioche à l'aveugle — plateau physique de cartes solides (solo)
-//  Cosmétique/visuel ; l'identité des cartes reste cachée jusqu'à la pioche.
-//  Pouvoirs : 💨 Coup de vent, 🔦 Rayon de scan, 🫳 Secousse (révèlent les tags).
+//  Pioche à l'aveugle — plateau physique de cartes solides (solo OU en ligne)
+//  Plateau partagé côté serveur (tour par tour) ; identités cachées jusqu'à la
+//  pioche. Pouvoirs soumis à CONDITIONS (coûtent de l'énergie, gagnée en piochant,
+//  utilisables seulement à son tour) :
+//   🔦 Scan focalisé : révèle les tags d'une petite zone — ils RESTENT.
+//   💨 Coup de vent   : RETOURNE les cartes (flip) et les éparpille.
+//   👁️ Vision         : voit à travers les cartes (identité), spot mobile suivant la souris.
 // ============================================================
-let grab = null; // { raf, bodies[], table, ... }
+let grab = null; // monde physique persistant entre les polls
 function stopGrab() {
   if (grab?.raf) cancelAnimationFrame(grab.raf);
   if (grab?.onResize) window.removeEventListener("resize", grab.onResize);
+  if (grab?.onMove) window.removeEventListener("mousemove", grab.onMove);
   grab = null;
 }
 
 function renderGrabSetup(prefillName = "") {
   state.phase = "grab-setup";
   const pseudo = el("input", { value: prefillName || localStorage.getItem("name") || "", placeholder: "Pseudo" });
-  const nameI = el("input", { value: "", placeholder: "Nom du deck (optionnel)" });
+  const nameI = el("input", { value: "", placeholder: "Nom du draft (optionnel)" });
   const numF = (label, def, min, max) => {
     const i = el("input", { type: "number", value: def, min, max });
     return { label: el("label", {}, label, i), get: () => Math.max(min, Math.min(max, +i.value || 0)) };
   };
-  const count = numF("Cartes sur le plateau", 48, 12, 90);
+  const size = numF("Cartes sur le plateau", 48, 12, 90);
   const target = numF("Cartes à piocher (objectif)", 15, 1, 40);
-  const dsel = "normal";
+  const maxP = numF("Joueurs max (en ligne)", 2, 1, 4);
   const diff = el("select", {},
     el("option", { value: "facile" }, "Facile (plus de tags révélés)"),
     el("option", { value: "normal", selected: "selected" }, "Normal"),
     el("option", { value: "extreme" }, "Extrême (tags rares)"));
   const cubeSel = el("select", {}, el("option", { value: "" }, "Pool générique (staples & cartes liées)"));
   api.blindCubes().then((cubes) => { for (const c of cubes) cubeSel.appendChild(el("option", { value: c.id }, `${c.name} (${c.count})`)); }).catch(() => {});
-  const play = async (e) => {
-    const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n);
-    const btn = e?.currentTarget; if (btn) { btn.disabled = true; btn.textContent = "Chargement…"; }
+  const build = () => ({
+    mode: "grab", maxPlayers: maxP.get(), timePerPick: 0, name: nameI.value.trim(),
+    boardSize: size.get(), target: target.get(), difficulty: diff.value,
+    ...(cubeSel.value ? { cube: cubeSel.value } : {}),
+  });
+  const savePseudo = () => { const n = pseudo.value.trim(); if (n) localStorage.setItem("name", n); return n; };
+  let launching = false;
+  const solo = async (e) => {
+    if (launching) return; launching = true;
+    const btn = e?.currentTarget; if (btn) { btn.disabled = true; btn.textContent = "Lancement…"; }
+    const n = savePseudo() || "Solo";
     try {
-      await renderGrab({ count: count.get(), target: target.get(), difficulty: diff.value, cube: cubeSel.value, deckName: nameI.value.trim() });
-    } catch (err) { if (btn) { btn.disabled = false; btn.textContent = "🌀 Lancer"; } showError(err.message); }
+      const { code, playerId } = await api.createLobby(n, { ...build(), maxPlayers: 1 });
+      setSession(code, playerId); await api.start(code, playerId); startPolling();
+    } catch (err) { launching = false; if (btn) { btn.disabled = false; btn.textContent = "🎯 Jouer en solo"; } showError(err.message); }
+  };
+  const lobby = async (e) => {
+    const n = savePseudo(); if (!n) return showError("Entre un pseudo");
+    if (launching) return; launching = true;
+    const btn = e?.currentTarget; if (btn) btn.disabled = true;
+    try {
+      const { code, playerId } = await api.createLobby(n, build());
+      setSession(code, playerId); startPolling();
+    } catch (err) { launching = false; if (btn) btn.disabled = false; showError(err.message); }
   };
   app.replaceChildren(el("div", { class: "panel" },
     el("div", { class: "row spread" }, el("h2", {}, "🌀 Pioche à l'aveugle — réglages"), el("button", { onclick: goHome }, "← Retour")),
     el("label", {}, "Pseudo", pseudo),
-    el("label", {}, "Nom du deck", nameI),
-    count.label, target.label,
+    el("label", {}, "Nom du draft", nameI),
+    size.label, target.label,
     el("label", {}, "Difficulté des indices", diff),
     el("label", {}, "Cube de base", cubeSel),
-    el("p", { class: "muted small" }, "Les cartes sont face cachée. Révèle leurs étiquettes avec 💨 Coup de vent (souffle et éparpille) et 🔦 Rayon de scan (balaye une zone), puis pioche."),
-    el("div", { class: "row" }, el("button", { class: "primary", onclick: play }, "🌀 Lancer"))));
+    maxP.label,
+    el("p", { class: "muted small" }, "Les cartes sont face cachée. Au tour par tour, révèle des indices avec tes pouvoirs (coûtent de l'énergie, gagnée en piochant) : 🔦 Scan focalisé, 💨 Coup de vent, 👁️ Vision. Puis pioche !"),
+    el("div", { class: "row" },
+      el("button", { class: "primary", onclick: solo }, "🎯 Jouer en solo"),
+      el("button", { onclick: lobby }, "👥 Créer un lobby (multi)"))));
 }
 
-async function renderGrab(opts) {
+// Appelé à chaque poll : construit l'UI une fois, puis réconcilie (cartes prises
+// par l'adversaire, énergie, tour, historique).
+function grabSync(snap) {
+  const d = snap.draft;
+  if (!grab || grab.code !== state.code) { buildGrabUI(snap); return; }
+  const liveSlots = new Set(d.board.map((c) => c.slot));
+  for (const b of grab.bodies) {
+    if (!b.taken && !liveSlots.has(b.slot)) { // prise par l'adversaire
+      b.taken = true; b.node.classList.add("gone");
+      const n = b.node; setTimeout(() => n.remove(), 400);
+      if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
+    }
+  }
+  grab.updateHud(d);
+}
+
+function buildGrabUI(snap) {
   stopGrab();
   state.phase = "grab";
-  const board = await api.grabBoard(opts.count, opts.cube, opts.difficulty);
-  if (!board.length) return showError("Plateau vide (pool indisponible).");
+  const d = snap.draft;
+  const multi = (d.players?.length || 1) > 1;
+  const POW = { scanFocus: { emoji: "🔦", label: "Scan focalisé" }, wind: { emoji: "💨", label: "Coup de vent" }, xray: { emoji: "👁️", label: "Vision" } };
 
-  const grabbed = [];
-  const counter = el("strong", {}, `0 / ${opts.target}`);
-  const finishBtn = el("button", { class: "primary", disabled: "disabled",
-    onclick: () => { stopGrab(); renderDeckbuilder(grabbed, opts.deckName); } }, "🏗️ Construire le deck");
-  // Boutons de pouvoirs (cooldown)
-  const powDefs = {
-    wind:  { emoji: "💨", label: "Coup de vent", cd: 4000 },
-    scan:  { emoji: "🔦", label: "Rayon de scan", cd: 6000 },
-    shake: { emoji: "🫳", label: "Secousse", cd: 3000 },
-  };
+  // --- HUD ---
+  const energyFill = el("div", { class: "grab-energy-fill" });
+  const energyTxt = el("span", { class: "grab-energy-txt" }, "⚡ 0");
+  const energyBar = el("div", { class: "grab-energy", title: "Énergie — gagnée en piochant" }, energyFill, energyTxt);
+  const turnBadge = el("span", { class: "grab-turn" }, "");
+  const counter = el("strong", {}, `0 / ${d.target}`);
   const powBtns = {};
-  const setArmed = (k) => { grab.armed = (grab.armed === k ? null : k); for (const p in powBtns) powBtns[p].classList.toggle("armed", grab.armed === p); table.classList.toggle("aiming", grab.armed === "wind"); };
-  for (const k of Object.keys(powDefs)) {
-    const d = powDefs[k];
-    powBtns[k] = el("button", { class: "grab-pow", onclick: () => usePower(k) }, `${d.emoji} ${d.label}`);
-  }
+  for (const k of Object.keys(POW)) powBtns[k] = el("button", { class: "grab-pow", onclick: () => usePower(k) }, `${POW[k].emoji} ${POW[k].label}`);
+  const finishBtn = el("button", { class: "primary", style: multi ? "display:none" : "",
+    onclick: () => { const pool = grab.myPool.slice(); stopGrab(); renderDeckbuilder(pool, d.name || ""); } }, "🏗️ Terminer");
   const quitBtn = el("button", { onclick: () => { if (confirm("Quitter la pioche ?")) goHome(); } }, "✕ Quitter");
   const hud = el("div", { class: "panel grab-hud" },
-    el("div", { class: "row", style: "gap:14px;margin:0;align-items:center" },
-      el("span", {}, "🌀 Pioché : ", counter),
-      ...Object.values(powBtns)),
-    el("div", { class: "row", style: "margin:0;gap:10px" }, finishBtn, quitBtn));
+    el("div", { class: "row", style: "gap:12px;margin:0;align-items:center;flex-wrap:wrap" },
+      turnBadge, el("span", {}, "🌀 ", counter), energyBar),
+    el("div", { class: "row", style: "margin:0;gap:8px;flex-wrap:wrap" }, ...Object.values(powBtns)),
+    el("div", { class: "row", style: "margin:0;gap:8px" }, finishBtn, quitBtn));
   const hint = el("p", { class: "muted small", style: "margin:4px 2px" },
-    "Pioche une carte d'un clic. 💨 souffle au point cliqué · 🔦 balaye le plateau · 🫳 secoue tout — chaque pouvoir révèle les étiquettes quelques secondes.");
+    "Pioche une carte d'un clic (à ton tour). 🔦 révèle une petite zone (tags qui restent) · 💨 retourne et éparpille les cartes · 👁️ vision mobile : suis la souris pour voir l'identité à travers les dos.");
 
   const table = el("div", { class: "grab-table" });
   const hintLayer = el("div", { class: "grab-hints" });
-  table.appendChild(hintLayer);
+  const xrayEl = el("div", { class: "grab-xray", hidden: "hidden" });
+  const history = el("div", { class: "grab-history" });
+  table.append(hintLayer, xrayEl);
   app.replaceChildren(el("div", { class: "panel", style: "position:relative" },
-    el("div", { class: "row spread" }, el("h2", {}, "🌀 Pioche à l'aveugle"), el("div", { class: "row", style: "margin:0" })),
-    hud, hint, table));
+    el("div", { class: "row spread" }, el("h2", {}, d.name ? `🌀 ${d.name}` : "🌀 Pioche à l'aveugle"), el("div", {})),
+    hud, hint, table,
+    el("h3", { style: "margin:12px 0 4px" }, "Mes cartes piochées"), history));
 
-  // --- init moteur physique ---
+  // --- init bodies depuis le plateau (slots + tags, identité cachée) ---
   const mobile = innerWidth < 600;
   const cw = mobile ? 54 : 70, chh = Math.round(cw * 86 / 59);
-  // dimensions du plateau (après insertion dans le DOM)
   let W = table.clientWidth || 800, H = table.clientHeight || 460;
-  const bodies = board.map((card, i) => {
+  const bySlot = new Map();
+  const bodies = d.board.map((card, i) => {
     const node = el("div", { class: "grab-card" },
-      el("div", { class: "grab-face grab-back" }, el("span", {}, "?")),
-      el("div", { class: "grab-face grab-front" }, el("img", { class: "card-img", alt: "", loading: "lazy" })));
+      el("div", { class: "grab-flip" },
+        el("div", { class: "grab-face grab-back" }, el("span", {}, "?")),
+        el("div", { class: "grab-face grab-front" }, el("img", { class: "card-img", alt: "", loading: "lazy" }))));
     node.style.width = cw + "px"; node.style.height = chh + "px";
+    const b = {
+      card, slot: card.slot, node, i, w: cw, h: chh, r: cw * 0.5,
+      x: W / 2, y: H / 2, vx: 0, vy: 0, a: (Math.random() - 0.5) * 0.6, va: 0,
+      revealUntil: 0, taken: false, hover: false, hintNode: null, frontSet: false,
+    };
     node.addEventListener("click", (e) => { e.stopPropagation(); onCardClick(b); });
     node.addEventListener("mouseenter", () => { if (!b.taken) b.hover = true; });
     node.addEventListener("mouseleave", () => { b.hover = false; });
     table.appendChild(node);
-    const b = {
-      card, node, i, w: cw, h: chh, r: cw * 0.5,
-      x: W / 2 + (Math.random() - 0.5) * 60, y: H / 2 + (Math.random() - 0.5) * 60,
-      vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14,
-      a: (Math.random() - 0.5) * 0.7, va: (Math.random() - 0.5) * 0.3,
-      revealUntil: 0, taken: false, hover: false, hintNode: null,
-    };
+    bySlot.set(card.slot, b);
     return b;
   });
 
-  grab = { raf: 0, bodies, table, hintLayer, armed: null, cool: { wind: 0, scan: 0, shake: 0 }, scan: null, grabbed, opts, counter, finishBtn, powBtns };
+  grab = {
+    code: state.code, raf: 0, bodies, bySlot, table, hintLayer, xrayEl, history,
+    armed: null, energy: d.energy, cost: d.cost, yourTurn: d.yourTurn, maxEnergy: d.maxEnergy,
+    revealMap: new Map(), xray: null, myPool: [], lastPoolLen: -1, powBtns, turnBadge, counter, energyFill, energyTxt, finishBtn, preview: null,
+  };
 
   const measure = () => { W = table.clientWidth || W; H = table.clientHeight || H; };
   grab.onResize = measure; window.addEventListener("resize", measure);
-  // clic sur le plateau (hors carte) → déclenche le vent si armé
-  table.addEventListener("click", (e) => {
-    if (grab.armed !== "wind") return;
-    const rc = table.getBoundingClientRect();
-    gust(e.clientX - rc.left, e.clientY - rc.top); setArmed("wind");
-  });
+  grab.onMove = (e) => { if (!grab?.xray) return; const rc = table.getBoundingClientRect(); grab.xray.x = e.clientX - rc.left; grab.xray.y = e.clientY - rc.top; };
+  window.addEventListener("mousemove", grab.onMove);
+  table.addEventListener("click", (e) => { if (!grab.armed) return; const rc = table.getBoundingClientRect(); aimPower(e.clientX - rc.left, e.clientY - rc.top); });
 
-  function usePower(k) {
-    if (performance.now() < grab.cool[k]) return;
-    if (k === "shake") { shake(); grab.cool.shake = performance.now() + powDefs.shake.cd; return; }
-    if (k === "scan") { startScan(); grab.cool.scan = performance.now() + powDefs.scan.cd; return; }
-    if (k === "wind") { setArmed("wind"); return; } // le vent s'arme, puis clic pour viser
+  function setArmed(k) { grab.armed = (grab.armed === k ? null : k); for (const p in powBtns) powBtns[p].classList.toggle("armed", grab.armed === p); table.classList.toggle("aiming", !!grab.armed); }
+
+  async function usePower(k) {
+    if (!grab.yourTurn) return showError("Attends ton tour");
+    if (grab.energy < grab.cost[k]) return showError("Pas assez d'énergie");
+    if (k === "xray") {
+      const r = await api.grabPower(state.code, state.playerId, "xray").catch(() => null);
+      if (!r?.ok) return showError("Vision indisponible");
+      grab.revealMap = new Map((r.reveal || []).map((c) => [c.slot, c]));
+      grab.xray = { until: performance.now() + 5200, x: W / 2, y: H / 2 };
+      xrayEl.hidden = false;
+      tick();
+      return;
+    }
+    setArmed(k); // 🔦 / 💨 : armer puis cliquer pour viser
   }
-  function gust(px, py) {
-    grab.cool.wind = performance.now() + powDefs.wind.cd;
-    const now = performance.now();
+  async function aimPower(px, py) {
+    const k = grab.armed; setArmed(null);
+    if (grab.energy < grab.cost[k]) return showError("Pas assez d'énergie");
+    const r = await api.grabPower(state.code, state.playerId, k).catch(() => null);
+    if (!r?.ok) return showError("Pouvoir indisponible (pas ton tour ?)");
+    if (k === "wind") windAt(px, py); else if (k === "scanFocus") scanAt(px, py);
+    tick();
+  }
+  function windAt(px, py) {
     for (const b of bodies) {
       if (b.taken) continue;
       const dx = b.x - px, dy = b.y - py, dist = Math.hypot(dx, dy) || 1;
-      const f = 620 / (dist + 60); // impulsion décroissante
-      b.vx += (dx / dist) * f; b.vy += (dy / dist) * f - 2;
-      b.va += (Math.random() - 0.5) * 0.9;
-      if (dist < 190) b.revealUntil = Math.max(b.revealUntil, now + 4000);
+      if (dist > 230) continue;
+      const f = 560 / (dist + 60);
+      b.vx += (dx / dist) * f; b.vy += (dy / dist) * f - 2; b.va += (Math.random() - 0.5) * 1.1;
+      b.revealUntil = Math.max(b.revealUntil, performance.now() + 6000);
+      b.node.classList.remove("flipping"); void b.node.offsetWidth; b.node.classList.add("flipping");
+      setTimeout(() => b.node.classList.remove("flipping"), 820);
     }
-    const puff = el("div", { class: "grab-puff" });
-    puff.style.left = px + "px"; puff.style.top = py + "px";
+    const puff = el("div", { class: "grab-puff" }); puff.style.left = px + "px"; puff.style.top = py + "px";
     table.appendChild(puff); setTimeout(() => puff.remove(), 650);
   }
-  function shake() {
-    for (const b of bodies) { if (b.taken) continue; b.vx += (Math.random() - 0.5) * 20; b.vy += (Math.random() - 0.5) * 20; b.va += (Math.random() - 0.5) * 0.6; }
-    table.classList.remove("shaking"); void table.offsetWidth; table.classList.add("shaking");
+  function scanAt(px, py) {
+    for (const b of bodies) { if (b.taken) continue; if (Math.hypot(b.x - px, b.y - py) < 82) b.revealUntil = Infinity; } // tags qui restent
+    const pulse = el("div", { class: "grab-scan-pulse" }); pulse.style.left = px + "px"; pulse.style.top = py + "px";
+    table.appendChild(pulse); setTimeout(() => pulse.remove(), 700);
   }
-  function startScan() {
-    const beam = el("div", { class: "grab-beam" });
-    table.appendChild(beam);
-    grab.scan = { beam, start: performance.now(), dur: 2200, done: new Set() };
-  }
-  function onCardClick(b) {
-    if (grab.armed === "wind") { // viser le vent sur la carte
-      gust(b.x, b.y); setArmed("wind"); return;
-    }
+  async function onCardClick(b) {
+    if (grab.armed) { aimPower(b.x, b.y); return; }
     if (b.taken) return;
+    if (!grab.yourTurn) return showError(multi ? "Attends ton tour" : "");
     b.taken = true;
-    grabbed.push({ id: b.card.id, name: b.card.name, img: b.card.img, imgBig: b.card.imgBig, frameType: b.card.frameType });
-    counter.textContent = `${grabbed.length} / ${opts.target}`;
-    if (grabbed.length >= 1) finishBtn.disabled = false;
-    if (grabbed.length >= opts.target) finishBtn.classList.add("glow");
-    // révèle la face puis s'envole vers le HUD
-    const img = b.node.querySelector(".grab-front img");
-    img.src = b.card.img || b.card.imgBig || "";
+    const r = await api.grabPick(state.code, state.playerId, b.slot).catch(() => null);
+    if (!r?.ok || !r.card) { b.taken = false; return; }
+    const img = b.node.querySelector(".grab-front img"); img.src = r.card.img || r.card.imgBig || "";
     b.node.classList.add("grabbed");
     if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
     setTimeout(() => b.node.remove(), 620);
+    showTakenPreview(r.card);
+    tick();
   }
+  function showTakenPreview(card) {
+    if (grab.preview) grab.preview.remove();
+    const node = el("div", { class: "grab-preview" },
+      el("button", { class: "grab-preview-x", title: "Fermer l'aperçu", onclick: () => { node.remove(); grab.preview = null; } }, "✕"),
+      el("img", { src: card.imgBig || card.img, alt: card.name }),
+      el("div", { class: "grab-preview-name" }, card.name));
+    document.body.appendChild(node); grab.preview = node;
+    clearTimeout(grab.previewTO); grab.previewTO = setTimeout(() => { if (grab?.preview === node) { node.remove(); grab.preview = null; } }, 7000);
+  }
+
+  grab.updateHud = (dd) => {
+    grab.energy = dd.energy; grab.cost = dd.cost; grab.yourTurn = dd.yourTurn; grab.myPool = dd.myPool || [];
+    energyFill.style.width = Math.round((dd.energy / (dd.maxEnergy || 10)) * 100) + "%";
+    energyTxt.textContent = `⚡ ${dd.energy}/${dd.maxEnergy}`;
+    counter.textContent = `${grab.myPool.length} / ${dd.target}`;
+    if ((dd.players?.length || 1) > 1) {
+      turnBadge.textContent = dd.yourTurn ? "🟢 À toi de jouer" : "⏳ Tour de l'adversaire";
+      turnBadge.className = "grab-turn " + (dd.yourTurn ? "you" : "wait");
+    } else { turnBadge.textContent = "🟢 Pioche !"; turnBadge.className = "grab-turn you"; }
+    for (const k in powBtns) { powBtns[k].disabled = !dd.yourTurn || dd.energy < dd.cost[k]; powBtns[k].dataset.cost = (POW[k].emoji + " " + POW[k].label) ? dd.cost[k] + "⚡" : ""; }
+    if (grab.myPool.length !== grab.lastPoolLen) {
+      grab.lastPoolLen = grab.myPool.length;
+      history.replaceChildren(...grab.myPool.map((c) => {
+        const im = el("img", { src: c.img || c.imgBig, alt: c.name, title: c.name, loading: "lazy" });
+        const w = el("div", { class: "grab-hist-card", onclick: () => openZoom(c.imgBig || c.img, c.name) }, im); return w;
+      }));
+      finishBtn.classList.toggle("glow", grab.myPool.length >= dd.target);
+    }
+  };
+  grab.updateHud(d);
 
   // --- boucle physique ---
   let last = performance.now();
   function frame(t) {
-    const now = t;
-    let dt = (now - last) / 16.67; last = now; if (dt > 2.2) dt = 2.2;
+    const now = t; let dt = (now - last) / 16.67; last = now; if (dt > 2.2) dt = 2.2;
     const live = bodies.filter((b) => !b.taken);
-    // intégration + murs
     for (const b of live) {
       b.vx *= 0.93; b.vy *= 0.93; b.va *= 0.90;
       b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
@@ -1790,57 +1893,52 @@ async function renderGrab(opts) {
       if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.5; }
       if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.5; }
     }
-    // collisions douces (n² sur ≤90 cartes : négligeable)
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], c = live[j];
       const dx = c.x - a.x, dy = c.y - a.y; const min = (a.r + c.r) * 0.82; const d2 = dx * dx + dy * dy;
       if (d2 < min * min && d2 > 0.01) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (min - d) * 0.22;
+        const dd2 = Math.sqrt(d2), nx = dx / dd2, ny = dy / dd2, push = (min - dd2) * 0.22;
         a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
         const p = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
         if (p > 0) { a.vx -= p * nx * 0.18; a.vy -= p * ny * 0.18; c.vx += p * nx * 0.18; c.vy += p * ny * 0.18; }
       }
     }
-    // scan en cours : révèle les cartes sous le faisceau
-    if (grab.scan) {
-      const s = grab.scan, prog = (now - s.start) / s.dur;
-      if (prog >= 1) { s.beam.remove(); grab.scan = null; }
+    // Vision (xray) : spot mobile qui dévoile l'identité à travers les dos
+    if (grab.xray) {
+      if (now > grab.xray.until) { grab.xray = null; xrayEl.hidden = true; for (const b of live) { b.node.classList.remove("xrayed"); } }
       else {
-        const bx = prog * W; s.beam.style.transform = `translateX(${bx}px)`;
-        for (const b of live) if (!s.done.has(b) && Math.abs(b.x - bx) < 34) { s.done.add(b); b.revealUntil = Math.max(b.revealUntil, now + 3500); }
+        xrayEl.style.transform = `translate(${grab.xray.x - 90}px, ${grab.xray.y - 90}px)`;
+        for (const b of live) {
+          const near = Math.hypot(b.x - grab.xray.x, b.y - grab.xray.y) < 95;
+          if (near) {
+            if (!b.frontSet) { const rv = grab.revealMap.get(b.slot); if (rv) { b.node.querySelector(".grab-front img").src = rv.img || rv.imgBig; b.frontSet = true; } }
+            b.node.classList.add("xrayed");
+          } else b.node.classList.remove("xrayed");
+        }
       }
     }
-    // rendu cartes
     for (const b of live) {
-      const z = 10 + b.i + (b.hover ? 500 : 0);
-      b.node.style.zIndex = z;
+      b.node.style.zIndex = 10 + b.i + (b.hover ? 500 : 0);
       b.node.style.transform = `translate(${(b.x - b.w / 2).toFixed(1)}px, ${(b.y - b.h / 2).toFixed(1)}px) rotate(${b.a.toFixed(3)}rad)`;
       b.node.classList.toggle("lit", now < b.revealUntil);
     }
-    // étiquettes révélées (axis-aligned, suivent la carte)
     for (const b of bodies) {
       if (b.taken) continue;
       if (now < b.revealUntil) {
         if (!b.hintNode) { b.hintNode = el("div", { class: "grab-hint" }, ...blindTagGroups(b.card.tags)); hintLayer.appendChild(b.hintNode); }
         const left = Math.max(4, Math.min(W - 150, b.x - 74));
         b.hintNode.style.transform = `translate(${left.toFixed(0)}px, ${(b.y - b.h / 2 - 8).toFixed(0)}px)`;
-        b.hintNode.style.opacity = (b.revealUntil - now < 700) ? ((b.revealUntil - now) / 700).toFixed(2) : "1";
+        b.hintNode.style.opacity = (b.revealUntil !== Infinity && b.revealUntil - now < 700) ? ((b.revealUntil - now) / 700).toFixed(2) : "1";
       } else if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
-    }
-    // cooldown visuel
-    for (const k in powBtns) {
-      const rem = grab.cool[k] - now;
-      powBtns[k].disabled = rem > 0;
-      powBtns[k].dataset.cd = rem > 0 ? Math.ceil(rem / 1000) + "s" : "";
     }
     grab.raf = requestAnimationFrame(frame);
   }
-  // mesure réelle après layout : répartit les cartes sur tout le plateau puis démarre
   requestAnimationFrame(() => {
     measure();
     for (const b of bodies) {
       b.x = b.r + 4 + Math.random() * Math.max(1, W - 2 * b.r - 8);
       b.y = b.r + 4 + Math.random() * Math.max(1, H - 2 * b.r - 8);
+      b.vx = (Math.random() - 0.5) * 10; b.vy = (Math.random() - 0.5) * 10;
     }
     grab.raf = requestAnimationFrame(frame);
   });

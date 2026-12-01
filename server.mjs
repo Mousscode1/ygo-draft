@@ -703,6 +703,80 @@ class BlindDraft {
 }
 
 // ============================================================
+//  Pioche à l'aveugle — plateau partagé (solo ou en ligne, au tour par tour)
+//  Identités cachées côté serveur (anti-triche) : seuls les TAGS sont envoyés ;
+//  l'identité n'est révélée qu'à la pioche, ou par le pouvoir Vision (coûteux).
+//  Pouvoirs soumis à conditions : coûtent de l'énergie, gagnée en piochant,
+//  et utilisables uniquement à son tour.
+// ============================================================
+const GRAB_COST = { scanFocus: 1, wind: 2, xray: 3 };
+const GRAB_MAXENERGY = 10;
+class GrabBoard {
+  constructor(config, playerIds) {
+    this.config = config;
+    const cfg = BLIND_DIFF[config.difficulty] || BLIND_DIFF.normal;
+    const base = config.cube ? BLIND_CUBE_POOL.filter((c) => (c.cubes || []).includes(config.cube)) : BLIND_POOL;
+    const n = Math.max(12, Math.min(config.boardSize || 48, 90));
+    this.cards = shuffle([...base]).slice(0, n).map((c, i) => ({
+      slot: i, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
+      tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
+    }));
+    this.taken = new Map(); // slot -> pid
+    this.seats = playerIds.map((id) => ({ id, pool: [], energy: 2 }));
+    this.turn = 0;
+    this.target = Math.max(1, Math.min(config.target || 15, 60));
+  }
+  idx(pid) { return this.seats.findIndex((s) => s.id === pid); }
+  curPid() { return this.seats[this.turn % this.seats.length]?.id; }
+  grab(pid, slot) {
+    if (this.curPid() !== pid) return null;           // chacun son tour
+    if (this.taken.has(slot)) return null;
+    const card = this.cards.find((c) => c.slot === slot);
+    if (!card) return null;
+    this.taken.set(slot, pid);
+    const seat = this.seats[this.idx(pid)];
+    const taken = { id: card.id, name: card.name, img: card.img, imgBig: card.imgBig, frameType: card.frameType };
+    seat.pool.push(taken);
+    seat.energy = Math.min(GRAB_MAXENERGY, seat.energy + 1); // +1 énergie par pioche
+    this.turn = (this.turn + 1) % this.seats.length;
+    return taken;
+  }
+  // scanFocus / wind : effet purement visuel côté client → ne dépense que l'énergie.
+  // xray : révèle les identités des cartes restantes (le client les affiche « à travers »).
+  power(pid, kind) {
+    if (this.curPid() !== pid) return null;           // seulement à son tour
+    const seat = this.seats[this.idx(pid)];
+    const cost = GRAB_COST[kind];
+    if (!seat || cost == null || seat.energy < cost) return null;
+    seat.energy -= cost;
+    if (kind === "xray") {
+      return { ok: true, reveal: this.cards.filter((c) => !this.taken.has(c.slot))
+        .map((c) => ({ slot: c.slot, name: c.name, img: c.img, imgBig: c.imgBig })) };
+    }
+    return { ok: true };
+  }
+  isComplete() {
+    if (this.taken.size >= this.cards.length) return true;
+    return this.seats.every((s) => s.pool.length >= this.target);
+  }
+  poolFor(pid) { return this.seats[this.idx(pid)]?.pool || []; }
+  stateFor(pid) {
+    const seat = this.seats[this.idx(pid)];
+    return {
+      mode: "grab",
+      name: this.config?.name || "",
+      board: this.cards.filter((c) => !this.taken.has(c.slot)).map((c) => ({ slot: c.slot, tags: c.tags })),
+      myPool: seat?.pool || [],
+      energy: seat?.energy || 0, maxEnergy: GRAB_MAXENERGY, cost: GRAB_COST,
+      target: this.target,
+      turn: this.curPid(), yourTurn: this.curPid() === pid,
+      players: this.seats.map((s) => ({ id: s.id, taken: s.pool.length })),
+      remaining: this.cards.length - this.taken.size,
+    };
+  }
+}
+
+// ============================================================
 //  Lobbies en mémoire
 // ============================================================
 const lobbies = new Map();
@@ -887,9 +961,27 @@ const server = createServer(async (req, res) => {
         if (l.draft && l.phase !== "lobby") return send(res, 200, { ok: true, already: true });
         l.draft = l.config.mode === "blind"
           ? new BlindDraft(l.config, l.players.map((p) => p.id))
+          : l.config.mode === "grab"
+          ? new GrabBoard(l.config, l.players.map((p) => p.id))
           : await Draft.create(l.config, l.players.map((p) => p.id));
         l.phase = "drafting";
         return send(res, 200, { ok: true });
+      }
+      // --- Pioche à l'aveugle ---
+      if (path === "/api/grab/pick") {
+        if (l.draft && l.config.mode === "grab") {
+          const card = l.draft.grab(body.playerId, body.slot);
+          if (l.draft.isComplete()) l.phase = "deckbuilding";
+          return send(res, 200, card ? { ok: true, card } : { ok: false });
+        }
+        return send(res, 200, { ok: false });
+      }
+      if (path === "/api/grab/power") {
+        if (l.draft && l.config.mode === "grab") {
+          const r = l.draft.power(body.playerId, body.kind);
+          return send(res, 200, r || { ok: false });
+        }
+        return send(res, 200, { ok: false });
       }
       if (path === "/api/draft/pick") {
         if (l.draft) {
