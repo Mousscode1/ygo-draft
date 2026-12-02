@@ -1726,7 +1726,7 @@ function buildGrabUI(snap) {
   state.phase = "grab";
   const d = snap.draft;
   const multi = (d.players?.length || 1) > 1;
-  const POW = { scanFocus: { emoji: "🔦", label: "Scan focalisé" }, wind: { emoji: "💨", label: "Coup de vent" }, xray: { emoji: "👁️", label: "Vision" } };
+  const POW = { scanFocus: { emoji: "🔦", label: "Scan focalisé" }, probe: { emoji: "🎲", label: "Sonde (5 au hasard)" }, wind: { emoji: "💨", label: "Coup de vent" }, xray: { emoji: "👁️", label: "Vision" } };
 
   // --- HUD ---
   const energyFill = el("div", { class: "grab-energy-fill" });
@@ -1745,7 +1745,7 @@ function buildGrabUI(snap) {
     el("div", { class: "row", style: "margin:0;gap:8px;flex-wrap:wrap" }, ...Object.values(powBtns)),
     el("div", { class: "row", style: "margin:0;gap:8px" }, finishBtn, quitBtn));
   const hint = el("p", { class: "muted small", style: "margin:4px 2px" },
-    "Pioche une carte d'un clic (à ton tour). 🔦 révèle une petite zone (tags qui restent) · 💨 retourne et éparpille les cartes · 👁️ vision mobile : suis la souris pour voir l'identité à travers les dos.");
+    "Pioche une carte d'un clic (à ton tour). 🔦 révèle une petite zone (tags qui restent) · 🎲 révèle les tags de 5 cartes au hasard · 💨 retourne les cartes (recto pour toi, noirci pour l'adversaire) · 👁️ vision courte : suis la souris pour voir l'identité à travers les dos.");
 
   const table = el("div", { class: "grab-table" });
   const hintLayer = el("div", { class: "grab-hints" });
@@ -1802,8 +1802,15 @@ function buildGrabUI(snap) {
       const r = await api.grabPower(state.code, state.playerId, "xray").catch(() => null);
       if (!r?.ok) return showError("Vision indisponible");
       grab.revealMap = new Map((r.reveal || []).map((c) => [c.slot, c]));
-      grab.xray = { until: performance.now() + 5200, x: W / 2, y: H / 2 };
+      grab.xray = { until: performance.now() + 2200, x: W / 2, y: H / 2 }; // court : on ne peut pas tout scanner
       xrayEl.hidden = false;
+      tick();
+      return;
+    }
+    if (k === "probe") { // révèle les tags de 5 cartes au hasard (tirage serveur)
+      const r = await api.grabPower(state.code, state.playerId, "probe").catch(() => null);
+      if (!r?.ok) return showError("Sonde indisponible");
+      for (const slot of (r.slots || [])) { const b = grab.bySlot.get(slot); if (b && !b.taken) b.revealUntil = Infinity; }
       tick();
       return;
     }

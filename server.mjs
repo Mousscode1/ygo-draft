@@ -709,7 +709,7 @@ class BlindDraft {
 //  Pouvoirs soumis à conditions : coûtent de l'énergie, gagnée en piochant,
 //  et utilisables uniquement à son tour.
 // ============================================================
-const GRAB_COST = { scanFocus: 1, wind: 2, xray: 3 };
+const GRAB_COST = { scanFocus: 1, probe: 2, wind: 2, xray: 3 };
 const GRAB_MAXENERGY = 10;
 class GrabBoard {
   constructor(config, playerIds) {
@@ -766,6 +766,10 @@ class GrabBoard {
         reveal.push({ slot, name: card.name, img: card.img, imgBig: card.imgBig });
       }
       return { ok: true, reveal };
+    }
+    if (kind === "probe") { // tags de 5 cartes au hasard (tirage serveur)
+      const avail = this.cards.filter((c) => !this.taken.has(c.slot));
+      return { ok: true, slots: shuffle([...avail]).slice(0, 5).map((c) => c.slot) };
     }
     return { ok: true };
   }
