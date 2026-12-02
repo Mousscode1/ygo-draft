@@ -1,4 +1,4 @@
-import { api } from "./api.js?v=26";
+import { api } from "./api.js?v=28";
 import { isExtraDeckCard, downloadYdk } from "./ydk.js?v=14";
 
 // ============================================================
@@ -1717,6 +1717,7 @@ function grabSync(snap) {
       if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; }
     }
   }
+  grab.applyBoardState(d.board); // cartes retournées (recto pour moi / noircies pour l'adversaire)
   grab.updateHud(d);
 }
 
@@ -1811,9 +1812,19 @@ function buildGrabUI(snap) {
   async function aimPower(px, py) {
     const k = grab.armed; setArmed(null);
     if (grab.energy < grab.cost[k]) return showError("Pas assez d'énergie");
+    if (k === "wind") {
+      // cartes soufflées = celles dans le rayon (positions locales) → on les envoie au serveur
+      const slots = bodies.filter((b) => !b.taken && Math.hypot(b.x - px, b.y - py) <= 230).map((b) => b.slot);
+      const r = await api.grabPower(state.code, state.playerId, "wind", slots).catch(() => null);
+      if (!r?.ok) return showError("Coup de vent indisponible (pas ton tour ?)");
+      windAt(px, py); // éparpille + flip (local)
+      for (const f of (r.reveal || [])) revealMyFace(f); // recto révélé pour MOI
+      tick();
+      return;
+    }
     const r = await api.grabPower(state.code, state.playerId, k).catch(() => null);
     if (!r?.ok) return showError("Pouvoir indisponible (pas ton tour ?)");
-    if (k === "wind") windAt(px, py); else if (k === "scanFocus") scanAt(px, py);
+    if (k === "scanFocus") scanAt(px, py);
     tick();
   }
   function windAt(px, py) {
@@ -1823,12 +1834,28 @@ function buildGrabUI(snap) {
       if (dist > 230) continue;
       const f = 560 / (dist + 60);
       b.vx += (dx / dist) * f; b.vy += (dy / dist) * f - 2; b.va += (Math.random() - 0.5) * 1.1;
-      b.revealUntil = Math.max(b.revealUntil, performance.now() + 6000);
       b.node.classList.remove("flipping"); void b.node.offsetWidth; b.node.classList.add("flipping");
       setTimeout(() => b.node.classList.remove("flipping"), 820);
     }
     const puff = el("div", { class: "grab-puff" }); puff.style.left = px + "px"; puff.style.top = py + "px";
     table.appendChild(puff); setTimeout(() => puff.remove(), 650);
+  }
+  function revealMyFace(f) { // carte retournée par MOI : recto affiché en permanence
+    const b = grab.bySlot.get(f.slot); if (!b || b.taken || b.myFlipped) return;
+    b.myFlipped = true;
+    const img = b.node.querySelector(".grab-front img"); if (img && !b.frontSet) { img.src = f.img || f.imgBig; b.frontSet = true; }
+    b.node.classList.add("myflip");
+    if (b.hintNode) { b.hintNode.remove(); b.hintNode = null; } // plus besoin des tags, on voit la carte
+  }
+  // Applique l'état de retournement du plateau (reçu à chaque poll) :
+  //   face  → carte que J'AI retournée (recto visible) ; flipped → retournée par
+  //   l'adversaire (noircie, identité cachée).
+  function applyBoardState(board) {
+    for (const e of board) {
+      const b = grab.bySlot.get(e.slot); if (!b || b.taken) continue;
+      if (e.face) revealMyFace({ slot: e.slot, img: e.face.img, imgBig: e.face.imgBig });
+      else if (e.flipped && !b.oppFlipped) { b.oppFlipped = true; b.node.classList.add("darkened"); }
+    }
   }
   function scanAt(px, py) {
     for (const b of bodies) { if (b.taken) continue; if (Math.hypot(b.x - px, b.y - py) < 82) b.revealUntil = Infinity; } // tags qui restent
@@ -1878,7 +1905,9 @@ function buildGrabUI(snap) {
       finishBtn.classList.toggle("glow", grab.myPool.length >= dd.target);
     }
   };
+  grab.applyBoardState = applyBoardState;
   grab.updateHud(d);
+  applyBoardState(d.board); // état de retournement initial (reconnexion en cours de partie)
 
   // --- boucle physique ---
   let last = performance.now();

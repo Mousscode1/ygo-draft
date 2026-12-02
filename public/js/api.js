@@ -27,7 +27,7 @@ export const api = {
   blindBoon: (code, playerId, boonId, key, param) => post("/api/blind/boon", { code, playerId, boonId, key, param }),
   // Pioche à l'aveugle (plateau partagé serveur)
   grabPick: (code, playerId, slot) => post("/api/grab/pick", { code, playerId, slot }),
-  grabPower: (code, playerId, kind) => post("/api/grab/power", { code, playerId, kind }),
+  grabPower: (code, playerId, kind, slots) => post("/api/grab/power", { code, playerId, kind, slots }),
   // Cubes utilisables comme base du Blind Draft
   blindCubes: async () => {
     if (!api._blindCubes) api._blindCubes = (await (await fetch("/api/blind/cubes")).json()) || [];

@@ -721,7 +721,8 @@ class GrabBoard {
       slot: i, id: c.id, name: c.name, img: c.img, imgBig: c.imgBig, frameType: c.frameType,
       tags: selectVisibleTags(c.candidates, BLIND_FREQ, cfg),
     }));
-    this.taken = new Map(); // slot -> pid
+    this.taken = new Map();   // slot -> pid
+    this.flipped = new Map(); // slot -> pid (retournée par le Coup de vent)
     this.seats = playerIds.map((id) => ({ id, pool: [], energy: 2 }));
     this.turn = 0;
     this.target = Math.max(1, Math.min(config.target || 15, 60));
@@ -741,9 +742,11 @@ class GrabBoard {
     this.turn = (this.turn + 1) % this.seats.length;
     return taken;
   }
-  // scanFocus / wind : effet purement visuel côté client → ne dépense que l'énergie.
-  // xray : révèle les identités des cartes restantes (le client les affiche « à travers »).
-  power(pid, kind) {
+  // scanFocus : effet visuel (tags) côté client → ne dépense que l'énergie.
+  // wind : RETOURNE des cartes (slots envoyés par le client) → recto révélé au
+  //   lanceur, et marquées « retournées » (noircies) pour les autres.
+  // xray : révèle temporairement les identités des cartes restantes (spot mobile).
+  power(pid, kind, slots) {
     if (this.curPid() !== pid) return null;           // seulement à son tour
     const seat = this.seats[this.idx(pid)];
     const cost = GRAB_COST[kind];
@@ -752,6 +755,17 @@ class GrabBoard {
     if (kind === "xray") {
       return { ok: true, reveal: this.cards.filter((c) => !this.taken.has(c.slot))
         .map((c) => ({ slot: c.slot, name: c.name, img: c.img, imgBig: c.imgBig })) };
+    }
+    if (kind === "wind") {
+      const reveal = [];
+      for (const slot of Array.isArray(slots) ? slots : []) {
+        if (this.taken.has(slot)) continue;
+        const card = this.cards.find((c) => c.slot === slot);
+        if (!card) continue;
+        this.flipped.set(slot, pid);
+        reveal.push({ slot, name: card.name, img: card.img, imgBig: card.imgBig });
+      }
+      return { ok: true, reveal };
     }
     return { ok: true };
   }
@@ -765,7 +779,12 @@ class GrabBoard {
     return {
       mode: "grab",
       name: this.config?.name || "",
-      board: this.cards.filter((c) => !this.taken.has(c.slot)).map((c) => ({ slot: c.slot, tags: c.tags })),
+      board: this.cards.filter((c) => !this.taken.has(c.slot)).map((c) => {
+        const by = this.flipped.get(c.slot);
+        const e = { slot: c.slot, tags: c.tags };
+        if (by != null) { e.flipped = true; if (by === pid) e.face = { name: c.name, img: c.img, imgBig: c.imgBig }; }
+        return e;
+      }),
       myPool: seat?.pool || [],
       energy: seat?.energy || 0, maxEnergy: GRAB_MAXENERGY, cost: GRAB_COST,
       target: this.target,
@@ -978,7 +997,7 @@ const server = createServer(async (req, res) => {
       }
       if (path === "/api/grab/power") {
         if (l.draft && l.config.mode === "grab") {
-          const r = l.draft.power(body.playerId, body.kind);
+          const r = l.draft.power(body.playerId, body.kind, body.slots);
           return send(res, 200, r || { ok: false });
         }
         return send(res, 200, { ok: false });
